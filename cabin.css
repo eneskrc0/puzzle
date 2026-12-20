@@ -80,8 +80,10 @@ main{border-radius:0}
 /* The room and fire share one crop. Keep the puzzle artwork outside the lighting layer. */
 #camera{background:#5c473a;--room-w:max(100%,69vh)}
 #camera:before{content:"";position:absolute;inset:0;background:linear-gradient(#28243426,#28243426),url(art/salon.webp) center bottom/100% 92.2% no-repeat;clip-path:inset(var(--edge) 0 0);}
-#cabin{overflow:hidden;background:url(art/dusk.webp) center bottom / var(--room-w) clamp(100%,33.333vw,41vh) no-repeat}
-#firelight{left:50%;transform:translateX(-50%);width:calc(var(--room-w) * .264);height:calc(clamp(100%,33.333vw,41vh) * .237);top:auto;bottom:calc(clamp(100%,33.333vw,41vh) * .076);isolation:isolate}
+/* --room-w and --room-h are set by script so the room keeps its 3:1 shape on every screen. */
+#camera{--room-h:clamp(100%,33.333vw,41vh)}
+#cabin{overflow:hidden;background:url(art/dusk.webp) center bottom / var(--room-w) var(--room-h) no-repeat}
+#firelight{left:50%;transform:translateX(-50%);width:calc(var(--room-w) * .264);height:calc(var(--room-h) * .237);top:auto;bottom:calc(var(--room-h) * .076);isolation:isolate}
 #wood{left:0;width:100%;height:calc(100% - var(--edge));background:radial-gradient(ellipse 32% 46% at 50% 0%,#ffbd7466,transparent),linear-gradient(90deg,#4c364635,transparent 28%,transparent 72%,#52311a38);pointer-events:none}
 #surface{background:linear-gradient(180deg,#37221a25,transparent 30%,transparent 82%,#3b241514)}
 @media(max-aspect-ratio:1/1){

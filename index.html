@@ -467,6 +467,9 @@ function plane(x,y){
   return [vw/2+(x-vw/2)*(1-slope*v),vh+v];
 }
 function resize(){vw=innerWidth;vh=innerHeight;stretch=vw>vh?1.36:1.23;cabinH=$('#cabin').offsetHeight;
+  // Fit the 3:1 room photo. Cover the width, crop from the top, and squash at most 10% instead of stretching.
+  {const roomW=Math.max(vw,cabinH*3),roomH=Math.max(cabinH,roomW/3*.9),cam=$('#camera').style;
+   cam.setProperty('--room-w',roomW+'px');cam.setProperty('--room-h',roomH+'px')}
   slope=(stretch-1)/Math.max(1,vh-cabinH);
   $('#planeLayer').style.transform='matrix3d(1,0,0,0,0,'+stretch+',0,'+(-slope)+',0,0,1,0,0,0,0,1)';
   rasterizeView()}
