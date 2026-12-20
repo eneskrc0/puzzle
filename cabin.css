@@ -87,7 +87,8 @@ main{border-radius:0}
 #wood{left:0;width:100%;height:calc(100% - var(--edge));background:radial-gradient(ellipse 32% 46% at 50% 0%,#ffbd7466,transparent),linear-gradient(90deg,#4c364635,transparent 28%,transparent 72%,#52311a38);pointer-events:none}
 #surface{background:linear-gradient(180deg,#37221a25,transparent 30%,transparent 82%,#3b241514)}
 @media(max-aspect-ratio:1/1){
- #camera:before{background-image:url(art/portrait.webp);background-size:100% 93.3%}
+ /* Restate every layer value. Changing only the image list would make the photo repeat from the top. */
+ #camera:before{background:linear-gradient(#28243426,#28243426),url(art/portrait.webp) center bottom/100% 93.3% no-repeat}
  #surface{clip-path:polygon(13% var(--edge),87% var(--edge),100% 35%,100% var(--front),0 var(--front),0 35%)}
 }
 #cabin{box-shadow:0 4px 16px #2d190f38}

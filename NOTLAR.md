@@ -19,6 +19,7 @@
 - Hata düzeltildi. Menüye dönünce büyük resim katmanları hafızada kalıyordu, birkaç büyük puzzle sonrası iPhone'da çökme riski vardı
 - Hata düzeltildi. Şömineli oda resmi geniş ekranlarda dikey eziliyordu (bilgisayarda yüzde 28, yatay telefonda yüzde 43). Artık oranı korunuyor, alev ocağa hizalı
 - Claude uygulaması içinde açılınca ilerleme Claude hesabına kaydediliyor
+- Hata düzeltildi. Dikey telefonda masa resmi yukarı hizalanıp tekrar ediyordu. En altta yapraklı tablo ve perde görünüyor, masanın ön kenarı da yukarıda kalıyordu
 
 ## Yapılacaklar
 - [ ] Firebase projesini kurup firebase-config.js dosyasını doldurmak (adımlar README içinde)
