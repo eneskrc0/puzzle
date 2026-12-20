@@ -20,6 +20,8 @@
 - Hata düzeltildi. Şömineli oda resmi geniş ekranlarda dikey eziliyordu (bilgisayarda yüzde 28, yatay telefonda yüzde 43). Artık oranı korunuyor, alev ocağa hizalı
 - Claude uygulaması içinde açılınca ilerleme Claude hesabına kaydediliyor
 - Hata düzeltildi. Dikey telefonda masa resmi yukarı hizalanıp tekrar ediyordu. En altta yapraklı tablo ve perde görünüyor, masanın ön kenarı da yukarıda kalıyordu
+- Büyütünce netlik. Yerleşmiş parçalar yakınlaştırınca hazır tahta görüntüsü yerine orijinal resimden tek tek kesiliyor. Serbest parçalar daha erken yüksek çözünürlüğe geçiyor
+- Netliğin asıl sınırı resim çözünürlüğü (1536 × 1024). Daha yüksek çözünürlüklü görseller eklenince büyük puzzle'larda yakınlaştırma çok daha net olur
 
 ## Yapılacaklar
 - [ ] Firebase projesini kurup firebase-config.js dosyasını doldurmak (adımlar README içinde)

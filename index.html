@@ -431,7 +431,7 @@ function allocateTextures(art){
   }
   G.board=document.createElement('canvas');
   const boardScale=Math.min(G.texScale,Math.sqrt(5e6/(W*H)));G.board.width=Math.ceil(W*boardScale);G.board.height=Math.ceil(H*boardScale);
-  G.bctx=G.board.getContext('2d');G.bctx.scale(boardScale,boardScale);
+  G.boardScale=boardScale;G.bctx=G.board.getContext('2d');G.bctx.scale(boardScale,boardScale);
   if(G.N>100){
     G.atlas=document.createElement('canvas');G.atlas.width=C*S;G.atlas.height=R*S;
     G.actx=G.atlas.getContext('2d');
@@ -565,7 +565,8 @@ function drawStatic(ctx){const{W,H,C,order}=G;
   ctx.strokeStyle='#96826c80';ctx.lineWidth=3/z;ctx.strokeRect(0,0,W,H);
   ctx.globalAlpha=.115;imageRegion(ctx,0,0,W,H,0,0);ctx.restore();
   if(ghost){ctx.globalAlpha=.3;imageRegion(ctx,0,0,W,H,0,0);ctx.globalAlpha=1}
-  const crisp=G.N<=100&&magnification>1.25;
+  // When zoomed past the baked board's resolution, cut placed pieces from the original image so they stay sharp.
+  const crisp=magnification>1.25&&(G.N<=100||z*magnification*(devicePixelRatio||1)>G.boardScale*1.15);
   if(!crisp)ctx.drawImage(G.board,0,0,W,H);
   else if(G.placed)for(let i=0;i<G.N;i++){
     if(G.gid[i]>=0)continue;
@@ -623,7 +624,7 @@ function pieceOn(ctx,i,now){const{pad,S,C,atlas,px,py}=G,x=px[i],y=py[i];if(x<B[
         path(ctx,i%C,i/C|0,x,y+depth*.55/z);ctx.fillStyle='#d4ab76';ctx.fill();
       }
     }
-    const sharp=magnification>1.25&&z*magnification*(devicePixelRatio||1)>1.5;
+    const sharp=magnification>1.25&&z*magnification*(devicePixelRatio||1)>1.1;
     if(!big||sharp)face(ctx,i,x,y);
     else ctx.drawImage(atlas,(i%C)*S,(i/C|0)*S,S,S,x-pad,y-pad,S,S);
     if(big&&sharp){path(ctx,i%C,i/C|0,x,y);ctx.lineWidth=.8/(z*magnification);ctx.strokeStyle="#ffefd6aa";ctx.stroke()}
