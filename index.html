@@ -369,7 +369,9 @@ function path(x,c,r,X,Y){const s=G.cell;x.beginPath();x.moveTo(X,Y);
 // Use the original photograph for each cut. Procedural art is rendered once at print resolution.
 function imageRegion(dest,x,y,w,h,dx,dy){
   const {src,texScale,texX,texY}=G;
-  dest.drawImage(src,texX+x*texScale,texY+y*texScale,w*texScale,h*texScale,dx,dy,w,h);
+  const hi=dest===ctx&&G.detail&&magnification>1.25;
+  const ratio=hi?2:1;
+  dest.drawImage(hi?G.detail:src,(texX+x*texScale)*ratio,(texY+y*texScale)*ratio,w*texScale*ratio,h*texScale*ratio,dx,dy,w,h);
 }
 function face(dest,i,x,y){
   const {C,cell,pad,S}=G,c=i%C,r=i/C|0;
@@ -388,32 +390,32 @@ function bake(i){
   face(b,i,c*cell,r*cell);
   path(b,c,r,c*cell,r*cell);b.lineWidth=.45;b.strokeStyle='#28180e42';b.stroke();
 }
-// Recover fine contrast once at native resolution. Limit luminance correction
-// around hard edges so bright outlines and color shifts stay out of the artwork.
-function detailSource(art){
-  const w=art.naturalWidth,h=art.naturalHeight;
-  const layer=document.createElement('canvas');layer.width=w;layer.height=h;
-  const pen=layer.getContext('2d',{willReadFrequently:true});
-  pen.drawImage(art,0,0);
+let detailWorker;
+function prepareDetail(game){
+  if(!game?.src?.naturalWidth||game.detail||game.requested||!window.Worker)return;
+  game.requested=true;
+  const w=game.src.naturalWidth,h=game.src.naturalHeight;
   try{
-    const img=pen.getImageData(0,0,w,h),data=img.data,luma=new Uint8Array(w*h);
-    for(let i=0,p=0;i<luma.length;i++,p+=4)
-      luma[i]=(54*data[p]+183*data[p+1]+19*data[p+2])>>8;
-    for(let y=1;y<h-1;y++)for(let x=1;x<w-1;x++){
-      const i=y*w+x,p=4*i;
-      const d=luma[i]-(luma[i-w]+luma[i+w]+luma[i-1]+luma[i+1])*.25;
-      if(Math.abs(d)<2)continue;
-      const gain=Math.max(-12,Math.min(12,d*.49));
-      data[p]+=gain;data[p+1]+=gain;data[p+2]+=gain;
-    }
-    pen.putImageData(img,0,0);
-    return layer;
-  }catch{return art}
+    const layer=document.createElement('canvas');layer.width=w;layer.height=h;
+    const pen=layer.getContext('2d');
+    pen.drawImage(game.src,0,0);
+    const pixels=pen.getImageData(0,0,w,h).data.buffer;
+    const worker=detailWorker=new Worker('detail.js');
+    worker.onmessage=({data})=>{
+      worker.terminate();
+      if(G!==game)return;
+      layer.width=2*w;layer.height=2*h;
+      pen.putImageData(new ImageData(new Uint8ClampedArray(data),2*w,2*h),0,0);
+      game.detail=layer;dirty=true;
+    };
+    worker.onerror=()=>worker.terminate();
+    worker.postMessage({pixels,w,h},[pixels]);
+  }catch{detailWorker?.terminate()}
 }
 function allocateTextures(art){
   const {C,R,W,H,S,scene}=G;
   if(art){
-    G.src=detailSource(art);
+    G.src=art;
     G.texScale=Math.min(art.naturalWidth/W,art.naturalHeight/H);
     G.texX=(art.naturalWidth-W*G.texScale)/2;G.texY=(art.naturalHeight-H*G.texScale)/2;
   }else{
@@ -440,14 +442,14 @@ function rasterizeView(){
   cropW=Math.max(1,Math.min(vw,Math.max(...xs)+8/m)-cropX);
   cropH=Math.max(1,Math.min(vh,Math.max(...ys)+8/m)-cropY);
 
-  dpr=Math.min((devicePixelRatio||1)*m*1.35,4096/Math.max(cropW,cropH),Math.sqrt(9500000/(cropW*cropH)));
+  dpr=Math.min((devicePixelRatio||1)*m*1.8,4096/Math.max(cropW,cropH),Math.sqrt(9500000/(cropW*cropH)));
   const width=Math.round(cropW*dpr),height=Math.round(cropH*dpr);
   // Keep the backing pixels through CSS perspective, without a low-res intermediate surface.
   Object.assign(cv.style,{left:cropX+'px',top:cropY+'px',width:width+'px',height:height+'px',
     transformOrigin:'0 0',transform:'scale('+cropW/width+','+cropH/height+')'});
   if(cv.width!==width)cv.width=width;
   if(cv.height!==height)cv.height=height;
-  ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality='high';dirty=true;
+  ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality=m>1.25?'low':'high';dirty=true;
 }
 // Perspective projection about the near edge. Invert the same homography for every pointer.
 let slope=0,stretch=1,settling=null;
@@ -563,9 +565,9 @@ function draw(){dirty=false;const{W,H,pad,S,C,atlas,px,py,order}=G;
     if((held&&lift<1)||land)dirty=true;
     const single=G.groups.get(G.gid[i]).length===1;
     const angle=restAngle(i)*(1-lift)+(held&&single?drag.lean*lift:0);
-    const depth=Math.min(3.2,G.cell*z*.047);
+    const depth=Math.min(3.2,G.cell*z*.047,2.4/magnification);
     const midX=x+G.cell/2,midY=y+G.cell/2;
-    const big=G.N>100&&!held;
+    const big=G.N>100&&!held&&magnification<3;
     if(!big){
       ctx.save();
       const pivotX=held?drag.wx:midX,pivotY=held?drag.wy:midY;
@@ -576,9 +578,9 @@ function draw(){dirty=false;const{W,H,pad,S,C,atlas,px,py,order}=G;
       if(single||held){
         const side=Math.min(1,Math.max(-1,((midX*z+ox)/vw-.5)*2));
         ctx.shadowColor=lift>.1?'#39291d75':'#3b2a1b85';
-        ctx.shadowOffsetY=(depth+2+lift*14)*dpr;
+        ctx.shadowOffsetY=(depth+(2+lift*14)/magnification)*dpr;
         ctx.shadowOffsetX=side*(depth+lift*10)*dpr;
-        ctx.shadowBlur=(3+lift*11)*dpr;
+        ctx.shadowBlur=(1.8+lift*11)*dpr/magnification;
         path(ctx,i%C,i/C|0,x,y+depth/z);
         ctx.fillStyle='#8b603c';ctx.fill();
         ctx.shadowColor='transparent';
@@ -590,7 +592,7 @@ function draw(){dirty=false;const{W,H,pad,S,C,atlas,px,py,order}=G;
     if(big&&magnification>1.25){path(ctx,i%C,i/C|0,x,y);ctx.lineWidth=.8/(z*magnification);ctx.strokeStyle="#ffefd6aa";ctx.stroke()}
     if(!big){
       path(ctx,i%C,i/C|0,x,y);
-      ctx.lineWidth=1.15/(z*Math.sqrt(magnification));
+      ctx.lineWidth=1.1/(z*magnification);
       const bevel=ctx.createLinearGradient(x,y,x+.15*G.cell,y+G.cell);
       bevel.addColorStop(0,'#fff5beda');bevel.addColorStop(.5,'#ffe7ad33');bevel.addColorStop(1,'#40180794');
       ctx.strokeStyle=bevel;ctx.stroke();ctx.restore()
@@ -627,6 +629,7 @@ function setView(scale,x,y){
   magnification=Math.max(1,Math.min(zoomLimit(),scale));
   const bound=(v,size)=>Math.max(size*(1-magnification),Math.min(0,v));
   offsetX=bound(x,vw);offsetY=bound(y,vh);
+  if(magnification>1.25)prepareDetail(G);
   rasterizeView();
   camera.style.transform='translate('+offsetX+'px,'+offsetY+'px) scale('+magnification+')';
   camera.classList.toggle('zoomed',magnification>1);
@@ -763,12 +766,13 @@ async function openGame(d,fresh){
     if(constrainGroup(m)&&m.length===1)collect=true;
   }
   if(collect)arrange(false,true);
+  if(artwork)prepareDetail(G);
   setStatus(store.user?'Hesabına kaydediliyor':'Bu cihaza kaydediliyor');
   if(fresh){pendingSave=true;save()}else setStatus(store.user?'Hesabına kaydedildi':'Bu cihaza kaydedildi');
   if(G.done){$('#winTxt').textContent=`${N} parça, toplam süre ${fmtT(G.elapsed)}.`;$('#winOv').hidden=false}
 }
 function win(){G.done=true;pendingSave=true;save();$('#winTxt').textContent=`${G.N} parçayı ${fmtT(G.elapsed)} içinde bitirdin. Harika iş!`;setTimeout(()=>$('#winOv').hidden=false,400)}
-async function closeGame(){if(G&&!G.loading){pendingSave=true;await save()}G=null;drag=null;settling=null;$('#game').hidden=true;document.body.style.overflow='';refreshSaved()}
+async function closeGame(){detailWorker?.terminate();if(G&&!G.loading){pendingSave=true;await save()}G=null;drag=null;settling=null;$('#game').hidden=true;document.body.style.overflow='';refreshSaved()}
 $('#backBtn').addEventListener('click',closeGame);$('#winBtn').addEventListener('click',closeGame);
 $('#ghostBtn').addEventListener('click',e=>{ghost=!ghost;e.currentTarget.setAttribute('aria-pressed',ghost);dirty=true});
 $('#collectBtn').onclick=()=>{if(G&&!G.loading&&!drag)arrange()};
