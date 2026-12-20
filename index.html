@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Puzzle masası</title>
-<meta name="claude:search" content="Tarayıcıda oynanan bir yapboz oyunu. 30 parçadan 2000 parçaya kadar puzzle seçilir, parçalar ahşap bir masada sürüklenip birleştirilir. İlerleme hesaba otomatik kaydedilir ve kalınan yerden devam edilir. Jigsaw puzzle, yapboz.">
+<title>Puzzle Masası</title>
+<meta name="claude:search" content="Tarayıcıda oynanan bir yapboz oyunu. 30 parçadan 2000 parçaya kadar puzzle seçilir, parçalar açık renkli bir masada sürüklenip birleştirilir. İlerleme hesaba otomatik kaydedilir ve kalınan yerden devam edilir. Jigsaw puzzle, yapboz.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600&family=Nunito:wght@400;600;800&display=swap" rel="stylesheet">
@@ -38,7 +38,7 @@ button:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
 </style>
 <header class="top" id="menuTop">
   <div>
-    <h1>Puzzle masası</h1>
+    <h1>Puzzle Masası</h1>
     <p>Şöminenin başında bir yapboz seç. 30 parçayla başla, istersen 2000 parçaya kadar çık. Parçaları sürükle, uyanlar kendiliğinden yapışır. Nerede bıraktıysan oradan devam edersin.</p>
     <div class="acctRow"><div class="acct"><span class="dot" id="acctDot"></span><span id="acctTxt">Hesap kontrol ediliyor…</span></div><button id="acctBtn" class="lo" hidden></button></div>
   </div>
@@ -110,17 +110,17 @@ h2{font-size:clamp(24px,5vw,32px);margin-bottom:6px}
       </div>
     </section>
     <section id="savedSec">
-      <h2>Devam eden puzzle'ların</h2>
-      <p class="sub">Otomatik kaydedildi. İstediğin zaman kaldığın yerden sürdür.</p>
+      <h2>Kaldığın yerden devam et</h2>
+      <p class="sub">Kaydedilen yapbozlar</p>
       <div class="saved" id="saved"><div class="empty">Yükleniyor…</div></div>
     </section>
     <section id="newSec">
-      <h2>Yeni puzzle</h2>
+      <h2>Koleksiyon</h2>
       <p class="sub">Bir resim ve parça sayısı seç.</p>
       <div class="scenes" id="scenes"></div>
       <div class="sizes" id="sizes"></div>
       <div class="info" id="sizeInfo"></div>
-      <button class="acc go" id="startBtn">Puzzle'a başla</button>
+      <button class="acc go" id="startBtn">Oyuna başla  →</button>
     </section>
   </div>
 </main>
@@ -364,7 +364,7 @@ function path(x,c,r,X,Y){const s=G.cell;x.beginPath();x.moveTo(X,Y);
   const e=(si,a,b,cc,d)=>{const g=sgn(c,r,si);edge(x,a,b,cc,d,g,g?scl(c,r,si):1)};
   e(0,X,Y,X+s,Y);e(1,X+s,Y,X+s,Y+s);e(2,X+s,Y+s,X,Y+s);e(3,X,Y+s,X,Y);x.closePath()}
 function drawPiece(i){const{C,cell,pad,S,actx:a,src}=G,c=i%C,r=i/C|0,ax=c*S,ay=r*S,X=ax+pad,Y=ay+pad;
-  a.save();path(a,c,r,X,Y+1.9);a.fillStyle='#af8655';a.shadowColor='#160700c4';a.shadowBlur=3;a.shadowOffsetY=2;a.fill();a.restore();
+  a.save();path(a,c,r,X,Y+1.9);a.fillStyle='#af8655';a.shadowColor='#261d1045';a.shadowBlur=3;a.shadowOffsetY=2;a.fill();a.restore();
   a.save();path(a,c,r,X,Y);a.clip();a.drawImage(src,c*cell,r*cell,S,S,ax,ay,S,S);a.restore();
   path(a,c,r,X,Y);a.lineWidth=1;a.strokeStyle='rgba(255,255,255,.3)';a.stroke()}
 function bake(i){const{C,cell,pad,S,bctx:b,src}=G,c=i%C,r=i/C|0;
@@ -377,24 +377,56 @@ function plane(x,y){
   const v=(y-vh)/(stretch+slope*(y-vh));
   return [vw/2+(x-vw/2)*(1-slope*v),vh+v];
 }
-function resize(){dpr=Math.min(2,devicePixelRatio||1);vw=innerWidth;vh=innerHeight;stretch=vw>vh?1.32:1.19;
+function resize(){dpr=Math.min(2,devicePixelRatio||1);vw=innerWidth;vh=innerHeight;stretch=vw>vh?1.36:1.23;
   slope=(stretch-1)/Math.max(1,vh-$('#cabin').offsetHeight);
   cv.style.transform='matrix3d(1,0,0,0,0,'+stretch+',0,'+(-slope)+',0,0,1,0,0,0,0,1)';
   cv.width=vw*dpr|0;cv.height=vh*dpr|0;dirty=true}
-addEventListener('resize',()=>{resize();if(G&&!G.loading)fitAll()});
+function layoutFor(wide){
+    const {N,C,H,W,cell}=G,result=[];
+    const sr=rng(G.seed), ids=Array.from({length:N},(_,i)=>i);
+    for(let j=N-1;j>0;j--){const k=Math.floor(sr()*(j+1));[ids[j],ids[k]]=[ids[k],ids[j]]}
+    const per=wide?5:C,step=1.72*cell;
+    ids.forEach((i,j)=>{
+      const k=j>>1,along=((k%per)-(per-1)/2)*step,depth=(Math.floor(k/per)+.5)*step+.25*cell;
+      let x=(wide?((j%2)?W+depth:-depth):W/2+along)-cell/2;
+      let y=(wide?H/2+along:((j%2)?H+depth:-depth))-cell/2;
+      x+=(sr()-.5)*cell*.16;
+      y+=(sr()-.5)*cell*.16;
+      result[i]=[x,y];
+    });
+    return result;
+}
+function orientLoosePieces(){
+  if(G.N>40||G.done||drag)return;
+  const source=layoutFor(vw<=vh),target=layoutFor(vw>vh);
+  for(const i of G.order){
+    if(G.groups.get(G.gid[i])?.length!==1)continue;
+    if(Math.hypot(G.px[i]-source[i][0],G.py[i]-source[i][1])<.1){
+      [G.px[i],G.py[i]]=target[i];
+    }
+  }
+}
+addEventListener('resize',()=>{
+  const wide=vw>vh;
+  resize();
+  if(G&&!G.loading){
+    if(wide!==(vw>vh))orientLoosePieces();
+    fitAll();
+  }
+});
 function draw(){dirty=false;const{W,H,pad,S,C,atlas,px,py,order}=G;
   ctx.setTransform(1,0,0,1,0,0);ctx.clearRect(0,0,cv.width,cv.height);
   ctx.setTransform(dpr*z,0,0,dpr*z,dpr*ox,dpr*oy);
   ctx.save();
-  const rim=4/z;
-  ctx.shadowColor='#120701cc';ctx.shadowBlur=10*dpr;ctx.shadowOffsetY=5*dpr;
-  ctx.fillStyle='#231208';ctx.fillRect(-rim,-rim,W+2*rim,H+2*rim+3/z);
-  ctx.shadowColor='transparent';ctx.strokeStyle='#ac774b';ctx.lineWidth=2/z;
+  const rim=2.4/z;
+  ctx.shadowColor='#47372644';ctx.shadowBlur=10*dpr;ctx.shadowOffsetY=5*dpr;
+  ctx.fillStyle='#a99882';ctx.fillRect(-rim,-rim,W+2*rim,H+2*rim+3/z);
+  ctx.shadowColor='transparent';ctx.strokeStyle='#f8efdf';ctx.lineWidth=2/z;
   ctx.strokeRect(-rim*.75,-rim*.75,W+1.5*rim,H+1.5*rim);
-  const felt=ctx.createLinearGradient(0,0,0,H);felt.addColorStop(0,'#665040');felt.addColorStop(1,'#423126');
+  const felt=ctx.createLinearGradient(0,0,0,H);felt.addColorStop(0,'#e0d4c2');felt.addColorStop(1,'#c9bca9');
   ctx.fillStyle=felt;ctx.fillRect(0,0,W,H);
-  ctx.strokeStyle='#1b0c05ac';ctx.lineWidth=3/z;ctx.strokeRect(0,0,W,H);
-  ctx.globalAlpha=.055;ctx.drawImage(G.src,pad,pad,W,H,0,0,W,H);ctx.restore();
+  ctx.strokeStyle='#96826c80';ctx.lineWidth=3/z;ctx.strokeRect(0,0,W,H);
+  ctx.globalAlpha=.115;ctx.drawImage(G.src,pad,pad,W,H,0,0,W,H);ctx.restore();
   if(ghost){ctx.globalAlpha=.3;ctx.drawImage(G.src,pad,pad,W,H,0,0,W,H);ctx.globalAlpha=1}
   ctx.drawImage(G.board,-pad,-pad);
   const x0=-ox/z-S,y0=-oy/z-S,x1=(vw-ox)/z,y1=(vh-oy)/z;
@@ -416,7 +448,7 @@ function draw(){dirty=false;const{W,H,pad,S,C,atlas,px,py,order}=G;
       ctx.translate(-pivotX,-pivotY);
       if(single||held){
         const side=Math.min(1,Math.max(-1,((midX*z+ox)/vw-.5)*2));
-        ctx.shadowColor=lift>.1?'#160800aa':'#170800da';
+        ctx.shadowColor=lift>.1?'#39291d75':'#3b2a1b85';
         ctx.shadowOffsetY=(depth+2+lift*14)*dpr;
         ctx.shadowOffsetX=side*(depth+lift*10)*dpr;
         ctx.shadowBlur=(3+lift*11)*dpr;
@@ -439,7 +471,8 @@ function draw(){dirty=false;const{W,H,pad,S,C,atlas,px,py,order}=G;
 (function loop(){if(G&&dirty&&!G.loading)draw();requestAnimationFrame(loop)})();
 
 const clampZ=v=>Math.min(5,Math.max(minZ,v));
-function fitRect(x0,y0,x1,y1){const top=$('#cabin').offsetHeight+4,bot=vh-plane(0,vh-$('.gb').offsetHeight-6)[1],aw=vw-12,ah=Math.max(80,vh-top-bot);z=Math.min(aw/(x1-x0),ah/(y1-y0));minZ=Math.min(z*.6,.05+z*.5);ox=(vw-(x1-x0)*z)/2-x0*z;oy=top+(ah-(y1-y0)*z)/2-y0*z;dirty=true}
+function tableBottom(){return Math.min(vh*(vw>vh ? .893:.903),$('.gb').getBoundingClientRect().top)}
+function fitRect(x0,y0,x1,y1){const top=$('#cabin').offsetHeight+4,bot=vh-plane(0,tableBottom()-6)[1],aw=vw*(vw>vh ? .914:.878)-6,ah=Math.max(80,vh-top-bot);z=Math.min(aw/(x1-x0),ah/(y1-y0));minZ=Math.min(z*.6,.05+z*.5);ox=(vw-(x1-x0)*z)/2-x0*z;oy=top+(ah-(y1-y0)*z)/2-y0*z;dirty=true}
 function fitAll(){const{px,py,order,W,H,cell}=G;let a=0,b=0,c=W,d=H;for(const i of order){a=Math.min(a,px[i]);b=Math.min(b,py[i]);c=Math.max(c,px[i]+cell);d=Math.max(d,py[i]+cell)}const m=cell*.5;fitRect(a-m,b-m,c+m,d+m)}
 function zoomAt(f,sx,sy){[sx,sy]=plane(sx,sy);const wx=(sx-ox)/z,wy=(sy-oy)/z;z=clampZ(z*f);ox=sx-wx*z;oy=sy-wy*z;dirty=true}
 
@@ -476,8 +509,9 @@ const up=e=>{if(!pts.delete(e.pointerId))return;if(drag&&e.pointerId===drag.id)d
 cv.addEventListener('pointerup',up);cv.addEventListener('pointercancel',up);
 function drop(){const d=drag;drag=null;if(!d||!G)return;if(d.moved){
     const prev=G.groups.size;
-    const dx=(Math.min(vw-8,Math.max(8,d.wx*z+ox))-ox)/z-d.wx;
-    const dy=(Math.min(plane(0,vh-$('.gb').offsetHeight-8)[1],Math.max($('#cabin').offsetHeight+8,d.wy*z+oy))-oy)/z-d.wy;
+    const inset=vw*(vw>vh ? .055:.072);
+    const dx=(Math.min(vw-inset,Math.max(inset,d.wx*z+ox))-ox)/z-d.wx;
+    const dy=(Math.min(plane(0,tableBottom()-8)[1],Math.max($('#cabin').offsetHeight+8,d.wy*z+oy))-oy)/z-d.wy;
     for(const p of G.groups.get(d.g)){G.px[p]+=dx;G.py[p]+=dy}
     snap(d.g);if(prev===G.groups.size){hearth.sound('drop');settling={g:d.g,time:performance.now()}}changed()
   }dirty=true}
@@ -522,17 +556,7 @@ async function openGame(d,fresh){
   G.board=document.createElement('canvas');G.board.width=W+2*pad;G.board.height=H+2*pad;G.bctx=G.board.getContext('2d');
   G.px=new Float32Array(N);G.py=new Float32Array(N);G.gid=new Int32Array(N);
   if((fresh||!d.pos)&&N<=40){
-    const sr=rng(G.seed), ids=Array.from({length:N},(_,i)=>i);
-    for(let j=N-1;j>0;j--){const k=Math.floor(sr()*(j+1));[ids[j],ids[k]]=[ids[k],ids[j]]}
-    const wide=vw>vh,per=wide?5:C,step=1.72*cell;
-    ids.forEach((i,j)=>{
-      const k=j>>1,along=((k%per)-(per-1)/2)*step,depth=(Math.floor(k/per)+.5)*step+.25*cell;
-      G.px[i]=(wide?((j%2)?W+depth:-depth):W/2+along)-cell/2;
-      G.py[i]=(wide?H/2+along:((j%2)?H+depth:-depth))-cell/2;
-      G.px[i]+=(sr()-.5)*cell*.16;
-      G.py[i]+=(sr()-.5)*cell*.16;
-      G.gid[i]=i;
-    });
+    layoutFor(vw>vh).forEach(([x,y],i)=>{G.px[i]=x;G.py[i]=y;G.gid[i]=i});
   }else if(fresh||!d.pos){const sr=rng(G.seed^0x5bd1e995);for(let i=0;i<N;i++){let x,y;do{x=-W*.8+sr()*W*2.6;y=-H*.8+sr()*H*2.6}while(x>-cell*1.3&&x<W+cell*.3&&y>-cell*1.3&&y<H+cell*.3);G.px[i]=x;G.py[i]=y;G.gid[i]=i}}
   else{const p=String(d.pos).split(',').map(Number),g=String(d.g).split(',').map(Number);for(let i=0;i<N;i++){G.px[i]=p[2*i]||0;G.py[i]=p[2*i+1]||0;G.gid[i]=Number.isFinite(g[i])?g[i]:i}}
   G.groups=new Map();for(let i=0;i<N;i++){const g=G.gid[i];if(g<0)continue;if(!G.groups.has(g))G.groups.set(g,[]);G.groups.get(g).push(i)}
@@ -541,7 +565,7 @@ async function openGame(d,fresh){
   $('#loadTxt').textContent=`${N} parça kesiliyor…`;
   for(let i=0;i<N;i++){drawPiece(i);if(i%150===149){$('#loadBar').style.width=(i/N*100)+'%';await new Promise(r=>setTimeout(r,0));if(!G||G.id!==d.id)return}}
   for(let i=0;i<N;i++)if(G.gid[i]<0){bake(i);G.placed++}
-  G.done=G.placed>=N;G.loading=false;$('#loadOv').hidden=true;hud();fitAll();
+  G.done=G.placed>=N;G.loading=false;$('#loadOv').hidden=true;hud();orientLoosePieces();fitAll();
   setStatus(store.user?'Hesabına kaydediliyor':'Bu cihaza kaydediliyor');
   if(fresh){pendingSave=true;save()}else setStatus(store.user?'Hesabına kaydedildi':'Bu cihaza kaydedildi');
   if(G.done){$('#winTxt').textContent=`${N} parça, toplam süre ${fmtT(G.elapsed)}.`;$('#winOv').hidden=false}
