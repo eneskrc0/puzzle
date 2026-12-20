@@ -2,7 +2,7 @@
 body,button{font-family:system-ui,sans-serif;font-size:14px;font-weight:450}
 button{font-weight:550;border-radius:8px}
 h1,h2,.ov h3{font-family:Georgia,'Times New Roman',serif;font-weight:400;letter-spacing:-.035em}
-.top{color:var(--ink);display:flex;align-items:center;min-height:210px;padding:36px 6%;max-width:none;background:linear-gradient(90deg,#f1ebe0 26%,#f1ebe0ec 38%,transparent 65%),url(art/salon.webp) right top / 61% auto no-repeat,#f1ebe0;border-bottom:1px solid var(--line)}
+.top{color:var(--ink);display:flex;align-items:center;min-height:210px;padding:36px 6%;max-width:none;background:linear-gradient(90deg,#f1ebe0 26%,#f1ebe0ec 38%,transparent 65%),url(art/dusk.webp) right top / 61% auto no-repeat,#f1ebe0;border-bottom:1px solid var(--line)}
 .top h1{font-size:clamp(42px,5.3vw,76px);line-height:1.15}
 .top h1:before{content:"✳   YAPBOZ ATÖLYESİ";font:600 10px system-ui;letter-spacing:3px;color:#706049;display:block;margin-bottom:15px}
 .top p,.hero{display:none}
@@ -22,7 +22,7 @@ main{border-radius:0}
 .sizes{padding-top:18px;border-top:1px solid var(--line);margin-top:24px}
 .sizes button{border-radius:24px;min-width:60px;border-width:1px}
 .go{border-radius:30px;font-size:15px;min-height:48px}
-#camera{position:absolute;inset:0;transform-origin:0 0;touch-action:none;background:#e8dcc9 url(art/salon.webp) center/100% 100% no-repeat}#game{overflow:hidden;--edge:19.7%;--front:89.3%;--corner:15%}
+#camera{position:absolute;inset:0;transform-origin:0 0;touch-action:none;background:#e8dcc9 url(art/salon.webp) center/100% 100% no-repeat}#game{overflow:hidden;--edge:26%;--front:89.3%;--corner:15%}
 #cabin{position:absolute;top:0;width:100%;height:var(--edge);overflow:hidden}
 #firelight{position:absolute;left:37.4%;width:25.2%;top:24.7%;height:43%;pointer-events:none}
 #wood{position:absolute;top:var(--edge);height:34%;width:60%;left:20%;background:radial-gradient(ellipse 48% 90% at 50% 0%,#fff9de66,transparent);opacity:var(--glow,.5)}
@@ -32,7 +32,7 @@ main{border-radius:0}
 .gt,.gb{background:none;gap:10px;align-items:center;padding-inline:2.2vw}
 .gt{padding-top:calc(14px + env(safe-area-inset-top))}
 .gb{bottom:calc(5.2% - 25px);padding:4px 6px;left:50%;right:auto;transform:translateX(-50%);width:max-content;flex-wrap:nowrap;gap:2px;background:#fffdf6f7;box-shadow:0 3px 20px #402c1630;border:1px solid #fff;border-radius:32px;pointer-events:auto}
-.gt button,.gt .hud,.toast{background:#fffdf5ef;color:#35362f;box-shadow:0 3px 14px #402c1621;backdrop-filter:blur(12px);border:1px solid #fff9;border-radius:25px}
+.gt button,.gt .hud,.toast{background:#fffdf5ef;color:#35362f;box-shadow:0 3px 14px #402c1621;border:1px solid #fff9;border-radius:25px}
 .gbar button{font:550 13px system-ui;min-height:40px;border-radius:22px;padding:0 16px;color:#36362a}
 .gb button{background:transparent}
 .gbar button:hover{background:#ede8dc}
@@ -45,14 +45,14 @@ main{border-radius:0}
 .ov{background:#f5ecdbba;color:var(--ink);backdrop-filter:blur(9px)}
 .ov p{color:#554d40}.lpb{background:#bdb4a4}
 @media(max-aspect-ratio:1/1){
- #camera{background-image:url(art/portrait.webp)}#game{--edge:17.45%;--front:90.3%;--corner:13%}
+ #camera{background-image:url(art/portrait.webp)}#game{--edge:23%;--front:90.3%;--corner:13%}
  #surface{clip-path:polygon(13% var(--edge),87% var(--edge),100% 30%,100% var(--front),0 var(--front),0 30%)}
  #firelight{left:34.3%;width:32%;top:42.7%;height:32%}
  .scenes{grid-template-columns:repeat(3,1fr)}
  .gt{gap:6px}.gt .hud{padding:6px 10px}.gt button{padding:0 11px}
 }
 @media(max-width:650px){
- .top{padding:28px 5%;min-height:158px;background-size:100% 100%,100% auto;background-image:linear-gradient(90deg,#f4ede1 5%,#f4ede1ed 32%,#f4ede100 100%),url(art/salon.webp)}
+ .top{padding:28px 5%;min-height:158px;background-size:100% 100%,100% auto;background-image:linear-gradient(90deg,#f4ede1 5%,#f4ede1ed 32%,#f4ede100 100%),url(art/dusk.webp)}
  .top h1{font-size:39px}.acct{font-size:11px}.scenes{grid-template-columns:repeat(2,1fr);gap:15px}
  .sc span{font-size:13px}.sizes{display:grid;grid-template-columns:repeat(4,1fr)}.go{width:100%}
  .gb{padding:3px;gap:0;bottom:max(4px,env(safe-area-inset-bottom))}
@@ -76,3 +76,18 @@ main{border-radius:0}
 }
 @media(max-width:355px){.gb button{padding:0 4px}.gb .zoomTools button{width:29px}}
 #camera.zoomed,#camera.zoomed #cv{cursor:grab}#camera.zoomed:active,#camera.zoomed #cv:active{cursor:grabbing}
+
+/* The room and fire share one crop. Keep the puzzle artwork outside the lighting layer. */
+#camera{background:#5c473a;--room-w:max(100%,69vh)}
+#camera:before{content:"";position:absolute;inset:0;background:linear-gradient(#28243426,#28243426),url(art/salon.webp) center bottom/100% 92.2% no-repeat;clip-path:inset(var(--edge) 0 0);}
+#cabin{overflow:hidden;background:url(art/dusk.webp) center bottom / var(--room-w) clamp(100%,33.333vw,41vh) no-repeat}
+#firelight{left:50%;transform:translateX(-50%);width:calc(var(--room-w) * .264);height:calc(clamp(100%,33.333vw,41vh) * .237);top:auto;bottom:calc(clamp(100%,33.333vw,41vh) * .076);isolation:isolate}
+#wood{left:0;width:100%;height:calc(100% - var(--edge));background:radial-gradient(ellipse 32% 46% at 50% 0%,#ffbd7466,transparent),linear-gradient(90deg,#4c364635,transparent 28%,transparent 72%,#52311a38);pointer-events:none}
+#surface{background:linear-gradient(180deg,#37221a25,transparent 30%,transparent 82%,#3b241514)}
+@media(max-aspect-ratio:1/1){
+ #camera:before{background-image:url(art/portrait.webp);background-size:100% 93.3%}
+ #surface{clip-path:polygon(13% var(--edge),87% var(--edge),100% 35%,100% var(--front),0 var(--front),0 35%)}
+}
+#cabin{box-shadow:0 4px 16px #2d190f38}
+#camera:after{content:"";position:absolute;pointer-events:none;inset:var(--edge) 0 0;background:linear-gradient(180deg,#251a16a6,transparent 62%);clip-path:polygon(0 0,15% 0,0 54%,0 0,100% 0,100% 54%,85% 0)}
+@media(max-aspect-ratio:1/1){#camera:after{clip-path:polygon(0 0,13% 0,0 15%,0 0,100% 0,100% 15%,87% 0)}}

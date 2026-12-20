@@ -148,7 +148,7 @@ h2{font-size:clamp(24px,5vw,32px);margin-bottom:6px}
 </style>
 <link rel="stylesheet" href="cabin.css">
 <div id="game" hidden>
-  <div id="camera"><div id="cabin"><canvas id="firelight" width="960" height="360" aria-hidden="true"></canvas></div><div id="wood"></div><div id="surface"><canvas id="cv"></canvas></div></div>
+  <div id="camera"><div id="cabin"><canvas id="firelight" width="960" height="360" aria-hidden="true"></canvas></div><div id="wood"></div><div id="surface"><div id="planeLayer" style="position:absolute;inset:0;transform-origin:50% 100%"><canvas id="cv"></canvas></div></div></div>
   <div class="gbar gt">
     <button id="backBtn" aria-label="Kaydet ve menüye dön">← Menü</button>
     <div class="hud"><b id="hudPct">%0</b> <small id="hudTxt">0 parça yerinde</small><div class="pb"><i id="hudBar"></i></div></div>
@@ -407,17 +407,22 @@ function allocateTextures(art){
     G.actx=G.atlas.getContext('2d');
   }
 }
-let resolutionTimer;
+let cropX=0,cropY=0,cropW=0,cropH=0;
 function rasterizeView(){
-  // Budget the backing store for mobile GPUs, including a 3x zoom on retina displays.
   if(!vw||!vh)return;
-  const density=Math.min((devicePixelRatio||1)*magnification*1.15,4096/Math.max(vw,vh),Math.sqrt(9500000/(vw*vh)));
-  const width=Math.round(vw*density),height=Math.round(vh*density);
-  if(cv.width!==width||cv.height!==height){
-    cv.width=width;cv.height=height;
-    ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality='high';
-  }
-  dpr=density;dirty=true;
+  // Invert all four viewport corners to bound the visible trapezoid on the table.
+  const m=magnification;
+  const corners=[0,vh].flatMap(y=>[0,vw].map(x=>plane((x-offsetX)/m,(y-offsetY)/m)));
+  const xs=corners.map(p=>p[0]),ys=corners.map(p=>p[1]);
+  cropX=Math.max(0,Math.min(...xs)-8/m);cropY=Math.max(0,Math.min(...ys)-8/m);
+  cropW=Math.max(1,Math.min(vw,Math.max(...xs)+8/m)-cropX);
+  cropH=Math.max(1,Math.min(vh,Math.max(...ys)+8/m)-cropY);
+  Object.assign(cv.style,{left:cropX+'px',top:cropY+'px',width:cropW+'px',height:cropH+'px'});
+  dpr=Math.min((devicePixelRatio||1)*m*1.35,4096/Math.max(cropW,cropH),Math.sqrt(9500000/(cropW*cropH)));
+  const width=Math.round(cropW*dpr),height=Math.round(cropH*dpr);
+  if(cv.width!==width)cv.width=width;
+  if(cv.height!==height)cv.height=height;
+  ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality='high';dirty=true;
 }
 // Perspective projection about the near edge. Invert the same homography for every pointer.
 let slope=0,stretch=1,settling=null;
@@ -427,7 +432,7 @@ function plane(x,y){
 }
 function resize(){vw=innerWidth;vh=innerHeight;stretch=vw>vh?1.36:1.23;
   slope=(stretch-1)/Math.max(1,vh-$('#cabin').offsetHeight);
-  cv.style.transform='matrix3d(1,0,0,0,0,'+stretch+',0,'+(-slope)+',0,0,1,0,0,0,0,1)';
+  $('#planeLayer').style.transform='matrix3d(1,0,0,0,0,'+stretch+',0,'+(-slope)+',0,0,1,0,0,0,0,1)';
   rasterizeView()}
 // Only viewport dimensions and puzzle size determine the board transform.
 function slots(wide){
@@ -497,7 +502,7 @@ addEventListener('resize',()=>{
 });
 function draw(){dirty=false;const{W,H,pad,S,C,atlas,px,py,order}=G;
   ctx.setTransform(1,0,0,1,0,0);ctx.clearRect(0,0,cv.width,cv.height);
-  ctx.setTransform(dpr*z,0,0,dpr*z,dpr*ox,dpr*oy);
+  ctx.setTransform(cv.width/cropW*z,0,0,cv.height/cropH*z,cv.width/cropW*(ox-cropX),cv.height/cropH*(oy-cropY));
   ctx.save();
   const rim=2.4/z;
   ctx.shadowColor='#47372644';ctx.shadowBlur=10*dpr;ctx.shadowOffsetY=5*dpr;
@@ -510,7 +515,7 @@ function draw(){dirty=false;const{W,H,pad,S,C,atlas,px,py,order}=G;
   ctx.globalAlpha=.115;imageRegion(ctx,0,0,W,H,0,0);ctx.restore();
   if(ghost){ctx.globalAlpha=.3;imageRegion(ctx,0,0,W,H,0,0);ctx.globalAlpha=1}
   ctx.drawImage(G.board,0,0,W,H);
-  const x0=-ox/z-S,y0=-oy/z-S,x1=(vw-ox)/z,y1=(vh-oy)/z;
+  const x0=(cropX-ox)/z-S,y0=(cropY-oy)/z-S,x1=(cropX+cropW-ox)/z+S,y1=(cropY+cropH-oy)/z+S;
   for(const i of order){const x=px[i],y=py[i];if(x<x0||y<y0||x>x1||y>y1)continue;const held=drag&&G.gid[i]===drag.g;
     const now=performance.now(),land=settling?.g===G.gid[i]?Math.max(0,1-(now-settling.time)/165):0;
     const lift=hearth.reduced.matches?(held?1:0):held?1-Math.pow(Math.max(0,1-(now-drag.since)/135),3):land*land;
@@ -541,6 +546,7 @@ function draw(){dirty=false;const{W,H,pad,S,C,atlas,px,py,order}=G;
     }
     if(!big||magnification>1.25)face(ctx,i,x,y);
     else ctx.drawImage(atlas,(i%C)*S,(i/C|0)*S,S,S,x-pad,y-pad,S,S);
+    if(big&&magnification>1.25){path(ctx,i%C,i/C|0,x,y);ctx.lineWidth=.8/(z*magnification);ctx.strokeStyle="#ffefd6aa";ctx.stroke()}
     if(!big){
       path(ctx,i%C,i/C|0,x,y);
       ctx.lineWidth=1.15/z;
@@ -574,29 +580,26 @@ let drag=null;
 // Camera gestures transform the room, table and pieces together in screen space.
 const camera=$('#camera'), fingers=new Map();
 let magnification=1,offsetX=0,offsetY=0,pinch=null,pan=null;
+function zoomLimit(){return G?.N>100?8:3}
 function setView(scale,x,y){
-  const previous=magnification;
-  magnification=Math.max(1,Math.min(3,scale));
-  if(previous!==magnification){
-    clearTimeout(resolutionTimer);
-    resolutionTimer=setTimeout(rasterizeView,80);
-  }
+  magnification=Math.max(1,Math.min(zoomLimit(),scale));
   const bound=(v,size)=>Math.max(size*(1-magnification),Math.min(0,v));
   offsetX=bound(x,vw);offsetY=bound(y,vh);
+  rasterizeView();
   camera.style.transform='translate('+offsetX+'px,'+offsetY+'px) scale('+magnification+')';
   camera.classList.toggle('zoomed',magnification>1);
   $('#zoomReset').textContent='%'+Math.round(magnification*100);
   $('#zoomOut').disabled=magnification<=1;
-  $('#zoomIn').disabled=magnification>=3;
+  $('#zoomIn').disabled=magnification>=zoomLimit();
 }
 function zoomTo(value,x=vw/2,y=vh*.535){
-  const next=Math.max(1,Math.min(3,value)),ratio=next/magnification;
+  const next=Math.max(1,Math.min(zoomLimit(),value)),ratio=next/magnification;
   setView(next,x-(x-offsetX)*ratio,y-(y-offsetY)*ratio);
 }
 function resetLens(){fingers.clear();pan=pinch=null;zoomTo(1)}
 for(const [name,step] of [['zoomOut',-1],['zoomReset',0],['zoomIn',1]]){
   $('#'+name).onclick=()=>{
-    if(!drag&&!pinch&&!pan)zoomTo(step?magnification+.25*step:1);
+    if(!drag&&!pinch&&!pan)zoomTo(step?magnification+(magnification>3||magnification===3&&step>0 ? .5 : .25)*step:1);
   };
 }
 camera.addEventListener('wheel',e=>{
@@ -632,7 +635,7 @@ camera.addEventListener('pointermove',e=>{
   if(!pinch||fingers.size!==2||!fingers.has(e.pointerId))return;
   const [a,b]=fingers.values(),distance=Math.hypot(a[0]-b[0],a[1]-b[1]);
   if(Math.abs(distance-pinch.distance)>=6)pinch.started=true;
-  const scale=Math.max(1,Math.min(3,pinch.started?pinch.scale*distance/pinch.distance:pinch.scale));
+  const scale=Math.max(1,Math.min(zoomLimit(),pinch.started?pinch.scale*distance/pinch.distance:pinch.scale));
   setView(scale,(a[0]+b[0])/2-pinch.x*scale,(a[1]+b[1])/2-pinch.y*scale);
 },true);
 for(const type of ['pointerup','pointercancel','lostpointercapture']){

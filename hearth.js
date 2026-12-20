@@ -180,22 +180,16 @@ const hearth=(()=>{
   function flicker(t){
     if(!active||document.hidden)return;
     if(!reduced.matches)frame=requestAnimationFrame(flicker);
-    if(t-last<30&&!reduced.matches)return;
+    if(t-last<40&&!reduced.matches)return;
     last=t;
     const time=t*.001;
     const intensity=.61+.14*field(time*2,5)+.09*field(time*8,12);
-    wood.style.setProperty('--glow',intensity);
+    wood.style.opacity=intensity;
     const rect=flame.getBoundingClientRect();
     if(rect.bottom<0||rect.top>innerHeight||rect.right<0||rect.left>innerWidth)return;
     burn(time);
     ctx.setTransform(flame.width/w,0,0,flame.height/h,0,0);
     ctx.clearRect(0,0,w,h);
-    // Dim the photographed flame tips, leaving the logs and ember bed visible.
-    ctx.globalCompositeOperation='source-over';
-    const mask=ctx.createLinearGradient(0,0,0,h);
-    mask.addColorStop(0,'#140e0800');mask.addColorStop(.38,'#160d08ed');
-    mask.addColorStop(.57,'#210e06e8');mask.addColorStop(.79,'#30120000');
-    ctx.fillStyle=mask;ctx.fillRect(0,0,w,h);
     ctx.globalCompositeOperation='screen';
     const light=ctx.createRadialGradient(192,97,6,192,97,161);
     light.addColorStop(0,'rgba(255,96,10,'+intensity+')');
