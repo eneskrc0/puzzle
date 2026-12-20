@@ -24,12 +24,27 @@ const hearth=(()=>{
     src.start(t,Math.random()*noise.duration);
     if(seconds){gain.gain.exponentialRampToValueAtTime(.0001,t+seconds);src.stop(t+seconds+.01)}
   }
+  function resonance(f,vol,time,delay=0){
+    if(!audio||!enabled||!active||document.hidden)return;
+    const osc=audio.createOscillator(),g=audio.createGain(),t=audio.currentTime+delay;
+    osc.frequency.setValueAtTime(f,t);osc.frequency.exponentialRampToValueAtTime(f*.78,t+time);
+    g.gain.setValueAtTime(.00001,t);g.gain.linearRampToValueAtTime(vol,t+.002);
+    g.gain.exponentialRampToValueAtTime(.00001,t+time);
+    osc.connect(g).connect(master);osc.start(t);osc.stop(t+time);
+  }
   function crackle(){
     if(!active||!enabled||document.hidden)return;
-    const r=Math.random;
-    voice(500+r()*2900,.05+r()*.22,.018+r()*.095);
-    if(r()<.33)voice(240+r()*750,.22,.13,.034);
-    timer=setTimeout(crackle,45+r()**2*790);
+    const r=Math.random,burst=r()<.29,size=r()**3;
+    for(let i=0;i<(burst?6:2);i++){
+      const delay=r()**2*.32,level=(.025+.13*size)*(.3+r());
+      voice(1700+4100*r(),level,.012+r()*.037,delay);
+      voice(530+1450*r(),level*.77,.038+r()*.09,delay+.004);
+    }
+    if(size>.62){
+      resonance(150+r()*95,.045,.096);
+      voice(390+r()*354,.23,.18);
+    }
+    timer=setTimeout(crackle,170+r()**2*1130);
   }
   function sync(){
     clearTimeout(timer);
@@ -41,7 +56,9 @@ const hearth=(()=>{
           noise=audio.createBuffer(1,audio.sampleRate*6,audio.sampleRate);
           const data=noise.getChannelData(0);
           for(let i=0;i<data.length;i++)data[i]=Math.random()*2-1;
-          voice(340,.34,0,0,'lowpass');voice(1150,.025);
+          voice(225,.48,0,0,'lowpass');voice(590,.045);voice(3100,.012);
+          const sway=audio.createOscillator(),depth=audio.createGain();
+          sway.frequency.value=.31;depth.gain.value=.075;sway.connect(depth).connect(master.gain);sway.start();
           audio.onstatechange=showState;
         }
         audio.resume().then(showState).catch(showState);crackle();
@@ -55,34 +72,56 @@ const hearth=(()=>{
     sync();
   };
   function sound(action){
-    if(action==='pick')voice(770,.22,.07);
-    if(action==='slide')voice(1600,.039,.09);
-    if(action==='drop')voice(310,.38,.13);
-    if(action==='snap'){voice(1800,.34,.066);voice(470,.44,.11,.014)}
+    if(action==='pick')voice(990,.15,.085);
+    if(action==='slide')voice(920+Math.random()*300,.023,.135);
+    if(action==='drop'){resonance(168,.14,.09);voice(530,.26,.11)};
+    if(action==='snap'){resonance(288,.12,.074);voice(2040,.24,.046);voice(640,.33,.076,.018);resonance(171,.08,.09,.018)}
+  }
+  // Advect heat upwards through the firebox. Each log feeds a separate plume.
+  const fire=document.createElement('canvas'),fw=fire.width=160,fh=fire.height=124;
+  const fx=fire.getContext('2d'),pixels=fx.createImageData(fw,fh);
+  const heat=new Float32Array(fw*fh),fuel=new Float32Array(fw);
+  const wood=document.querySelector('#wood');
+  function burn(t){
+    const data=pixels.data;
+    for(let x=1;x<fw-1;x++){
+      const u=x/fw;
+      const bed=Math.max(0,1-(u-.5)**2*5);
+      fuel[x]=.65*fuel[x]+.35*bed*(.73+Math.random()*.8+.42*Math.sin(x*.29+t*.005));
+      const y=Math.floor(106-Math.min(28,Math.max(0,(x-22)*.32),Math.max(0,(144-x)*.72)));
+      heat[y*fw+x]=fuel[x];
+    }
+    for(let y=0;y<fh-3;y++){
+      const curl=.48*Math.sin(y*.092+t*.006)+.34*Math.sin(t*.003+y*.11);
+      for(let x=2;x<fw-2;x++){
+        const i=y*fw+x, drift=curl+.69*Math.sin(x*.21+t*.006+y*.058)+(x-80)*.009;
+        const j=i+fw*(2+(Math.random()<.36))+Math.round(drift+Math.random()*1.7-.85);
+        const v=Math.max(0,(heat[j]*.55+(heat[j-1]+heat[j+1])*.225)*.989-.006-Math.random()*.026);
+        heat[i]=v;
+        const a=i*4,k=Math.min(1,v*1.25);
+        data[a]=255;data[a+1]=255*Math.pow(k,.83);data[a+2]=218*k**3;
+        data[a+3]=255*Math.min(1,v*3.8)*Math.min(1,y/18)*Math.min(1,x/22,(fw-x)/22);
+      }
+    }
+    fx.putImageData(pixels,0,0);
   }
   function flicker(t){
-    if(!active||reduced.matches||document.hidden)return;
-    frame=requestAnimationFrame(flicker);
-    if(t-last<45)return;
-    last=t;
-    ctx.clearRect(0,0,400,240);
-    ctx.globalCompositeOperation='lighter';
-    const wave=Math.sin(t*.012)+Math.sin(t*.017);
-    const light=ctx.createRadialGradient(200,160,8,200,160,183);
-    light.addColorStop(0,'rgba(255,138,30,'+(.22+.06*wave)+')');
-    light.addColorStop(1,'rgba(255,76,5,0)');
+    if(!active||document.hidden)return;
+    if(!reduced.matches)frame=requestAnimationFrame(flicker);
+    if(t-last<34&&!reduced.matches)return;
+    if(!last)for(let k=0;k<48;k++)burn(t-1700+34*k);
+    last=t;burn(t);ctx.clearRect(0,0,400,240);
+    const intensity=.6+.12*Math.sin(t*.013)+.09*Math.sin(t*.023)+Math.random()*.09;
+    wood.style.setProperty('--glow',intensity);
+    const light=ctx.createRadialGradient(200,165,0,200,165,179);
+    light.addColorStop(0,'rgba(255,128,26,'+intensity+')');
+    light.addColorStop(.6,'rgba(255,75,4,.13)');light.addColorStop(1,'transparent');
     ctx.fillStyle=light;ctx.fillRect(0,0,400,240);
-    for(let i=0;i<13;i++){
-      const phase=t*.006+i*4.4,x=147+i*8.5,y=160+7*Math.sin(i);
-      const height=(45+22*Math.sin(phase)+17*Math.sin(phase*.73))*(1.4-Math.abs(i-6)*.12);
-      const glow=ctx.createLinearGradient(x,y,x,y-height);
-      glow.addColorStop(0,'rgba(255,216,90,.37)');glow.addColorStop(1,'rgba(255,76,4,0)');
-      ctx.fillStyle=glow;ctx.beginPath();ctx.moveTo(x-9,y);
-      ctx.bezierCurveTo(x-13,y-24,x+14*Math.cos(phase),y-height*.64,x+12*Math.sin(phase),y-height);
-      ctx.quadraticCurveTo(x+21,y-height*.47,x+8,y);ctx.fill();
-      const f=(t*.00043+i*.317)%1;
-      ctx.fillStyle='rgba(255,166,56,'+(.92*(1-f))+')';
-      ctx.fillRect(x+11*Math.sin(phase*.42),175-148*f,1.1,2.5);
+    ctx.drawImage(fire,113,25,174,180);
+    for(let i=0;i<18;i++){
+      const f=(t*(.00038+.00002*i)+i*.317)%1;
+      ctx.fillStyle='rgba(255,184,70,'+(.93*(1-f))+')';
+      ctx.fillRect(200+64*Math.sin(i*23)*(1-.5*f)+10*Math.sin(t*.005+i),191-149*f,1.1,2.3);
     }
   }
   function update(){sync();cancelAnimationFrame(frame);flicker(performance.now())}

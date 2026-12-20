@@ -148,7 +148,7 @@ h2{font-size:clamp(24px,5vw,32px);margin-bottom:6px}
 </style>
 <link rel="stylesheet" href="cabin.css">
 <div id="game" hidden>
-  <div id="cabin"><canvas id="firelight" width="400" height="240" aria-hidden="true"></canvas></div><div id="wood"></div><canvas id="cv"></canvas>
+  <div id="cabin"><canvas id="firelight" width="400" height="240" aria-hidden="true"></canvas></div><div id="wood"></div><div id="surface"><canvas id="cv"></canvas></div>
   <div class="gbar gt">
     <button id="backBtn" aria-label="Kaydet ve menüye dön">← Menü</button>
     <div class="hud"><b id="hudPct">%0</b> <small id="hudTxt">0 parça yerinde</small><div class="pb"><i id="hudBar"></i></div></div>
@@ -371,43 +371,80 @@ function bake(i){const{C,cell,pad,S,bctx:b,src}=G,c=i%C,r=i/C|0;
   b.save();path(b,c,r,c*cell+pad,r*cell+pad);b.clip();b.drawImage(src,c*cell,r*cell,S,S,c*cell,r*cell,S,S);b.restore();
   path(b,c,r,c*cell+pad,r*cell+pad);b.lineWidth=.8;b.strokeStyle='rgba(0,0,0,.14)';b.stroke()}
 
-function resize(){dpr=Math.min(2,devicePixelRatio||1);vw=innerWidth;vh=innerHeight;cv.width=vw*dpr|0;cv.height=vh*dpr|0;dirty=true}
+// Perspective projection about the near edge. Invert the same homography for every pointer.
+let slope=0,stretch=1,settling=null;
+function plane(x,y){
+  const v=(y-vh)/(stretch+slope*(y-vh));
+  return [vw/2+(x-vw/2)*(1-slope*v),vh+v];
+}
+function resize(){dpr=Math.min(2,devicePixelRatio||1);vw=innerWidth;vh=innerHeight;stretch=vw>vh?1.32:1.19;
+  slope=(stretch-1)/Math.max(1,vh-$('#cabin').offsetHeight);
+  cv.style.transform='matrix3d(1,0,0,0,0,'+stretch+',0,'+(-slope)+',0,0,1,0,0,0,0,1)';
+  cv.width=vw*dpr|0;cv.height=vh*dpr|0;dirty=true}
 addEventListener('resize',()=>{resize();if(G&&!G.loading)fitAll()});
 function draw(){dirty=false;const{W,H,pad,S,C,atlas,px,py,order}=G;
   ctx.setTransform(1,0,0,1,0,0);ctx.clearRect(0,0,cv.width,cv.height);
   ctx.setTransform(dpr*z,0,0,dpr*z,dpr*ox,dpr*oy);
   ctx.save();
-  const rim=6/z;
+  const rim=4/z;
   ctx.shadowColor='#120701cc';ctx.shadowBlur=10*dpr;ctx.shadowOffsetY=5*dpr;
-  ctx.fillStyle='#492811';ctx.fillRect(-rim,-rim,W+2*rim,H+2*rim);
-  ctx.shadowColor='transparent';ctx.strokeStyle='#d19b5a';ctx.lineWidth=1/z;
+  ctx.fillStyle='#231208';ctx.fillRect(-rim,-rim,W+2*rim,H+2*rim+3/z);
+  ctx.shadowColor='transparent';ctx.strokeStyle='#ac774b';ctx.lineWidth=2/z;
   ctx.strokeRect(-rim*.75,-rim*.75,W+1.5*rim,H+1.5*rim);
-  ctx.fillStyle='#34241c';ctx.fillRect(0,0,W,H);
-  ctx.globalAlpha=.09;ctx.drawImage(G.src,pad,pad,W,H,0,0,W,H);ctx.restore();
+  const felt=ctx.createLinearGradient(0,0,0,H);felt.addColorStop(0,'#665040');felt.addColorStop(1,'#423126');
+  ctx.fillStyle=felt;ctx.fillRect(0,0,W,H);
+  ctx.strokeStyle='#1b0c05ac';ctx.lineWidth=3/z;ctx.strokeRect(0,0,W,H);
+  ctx.globalAlpha=.055;ctx.drawImage(G.src,pad,pad,W,H,0,0,W,H);ctx.restore();
   if(ghost){ctx.globalAlpha=.3;ctx.drawImage(G.src,pad,pad,W,H,0,0,W,H);ctx.globalAlpha=1}
   ctx.drawImage(G.board,-pad,-pad);
   const x0=-ox/z-S,y0=-oy/z-S,x1=(vw-ox)/z,y1=(vh-oy)/z;
   for(const i of order){const x=px[i],y=py[i];if(x<x0||y<y0||x>x1||y>y1)continue;const held=drag&&G.gid[i]===drag.g;
-    if(held){
+    const now=performance.now(),land=settling?.g===G.gid[i]?Math.max(0,1-(now-settling.time)/165):0;
+    const lift=hearth.reduced.matches?(held?1:0):held?1-Math.pow(Math.max(0,1-(now-drag.since)/135),3):land*land;
+    if((held&&lift<1)||land)dirty=true;
+    const single=G.groups.get(G.gid[i]).length===1;
+    const angle=restAngle(i)*(1-lift)+(held&&single?drag.lean*lift:0);
+    const depth=Math.min(3.2,G.cell*z*.047);
+    const midX=x+G.cell/2,midY=y+G.cell/2;
+    const big=G.N>100&&!held;
+    if(!big){
       ctx.save();
-      const a=hearth.reduced.matches?1:Math.min(1,(performance.now()-drag.since)/105);
-      if(a<1)dirty=true;
-      ctx.translate(drag.wx,drag.wy-5*a/z);
-      ctx.scale(1+.045*a,1+.045*a);
-      ctx.translate(-drag.wx,-drag.wy);
-      ctx.shadowColor='#160902bc';ctx.shadowOffsetY=10*dpr*a;ctx.shadowBlur=9*dpr*a;
+      const pivotX=held?drag.wx:midX,pivotY=held?drag.wy:midY;
+      ctx.translate(pivotX,pivotY-10*lift/z);
+      ctx.rotate(angle);
+      ctx.scale(1+.055*lift,1+.055*lift);
+      ctx.translate(-pivotX,-pivotY);
+      if(single||held){
+        const side=Math.min(1,Math.max(-1,((midX*z+ox)/vw-.5)*2));
+        ctx.shadowColor=lift>.1?'#160800aa':'#170800da';
+        ctx.shadowOffsetY=(depth+2+lift*14)*dpr;
+        ctx.shadowOffsetX=side*(depth+lift*10)*dpr;
+        ctx.shadowBlur=(3+lift*11)*dpr;
+        path(ctx,i%C,i/C|0,x,y+depth/z);
+        ctx.fillStyle='#8b603c';ctx.fill();
+        ctx.shadowColor='transparent';
+        path(ctx,i%C,i/C|0,x,y+depth*.55/z);ctx.fillStyle='#d4ab76';ctx.fill();
+      }
     }
     ctx.drawImage(atlas,(i%C)*S,(i/C|0)*S,S,S,x-pad,y-pad,S,S);
-    if(held)ctx.restore()}}
+    if(!big){
+      path(ctx,i%C,i/C|0,x,y);
+      ctx.lineWidth=1.15/z;
+      const bevel=ctx.createLinearGradient(x,y,x+.15*G.cell,y+G.cell);
+      bevel.addColorStop(0,'#fff5beda');bevel.addColorStop(.5,'#ffe7ad33');bevel.addColorStop(1,'#40180794');
+      ctx.strokeStyle=bevel;ctx.stroke();ctx.restore()
+    }
+  }
+}
 (function loop(){if(G&&dirty&&!G.loading)draw();requestAnimationFrame(loop)})();
 
 const clampZ=v=>Math.min(5,Math.max(minZ,v));
-function fitRect(x0,y0,x1,y1){const top=$('#cabin').offsetHeight+4,bot=$('.gb').offsetHeight+4,aw=vw-12,ah=Math.max(80,vh-top-bot);z=Math.min(aw/(x1-x0),ah/(y1-y0));minZ=Math.min(z*.6,.05+z*.5);ox=(vw-(x1-x0)*z)/2-x0*z;oy=top+(ah-(y1-y0)*z)/2-y0*z;dirty=true}
-function fitAll(){const{px,py,order,W,H,cell}=G;let a=0,b=0,c=W,d=H;for(const i of order){a=Math.min(a,px[i]);b=Math.min(b,py[i]);c=Math.max(c,px[i]+cell);d=Math.max(d,py[i]+cell)}const m=cell*.43;fitRect(a-m,b-m,c+m,d+m)}
-function zoomAt(f,sx,sy){const wx=(sx-ox)/z,wy=(sy-oy)/z;z=clampZ(z*f);ox=sx-wx*z;oy=sy-wy*z;dirty=true}
+function fitRect(x0,y0,x1,y1){const top=$('#cabin').offsetHeight+4,bot=vh-plane(0,vh-$('.gb').offsetHeight-6)[1],aw=vw-12,ah=Math.max(80,vh-top-bot);z=Math.min(aw/(x1-x0),ah/(y1-y0));minZ=Math.min(z*.6,.05+z*.5);ox=(vw-(x1-x0)*z)/2-x0*z;oy=top+(ah-(y1-y0)*z)/2-y0*z;dirty=true}
+function fitAll(){const{px,py,order,W,H,cell}=G;let a=0,b=0,c=W,d=H;for(const i of order){a=Math.min(a,px[i]);b=Math.min(b,py[i]);c=Math.max(c,px[i]+cell);d=Math.max(d,py[i]+cell)}const m=cell*.5;fitRect(a-m,b-m,c+m,d+m)}
+function zoomAt(f,sx,sy){[sx,sy]=plane(sx,sy);const wx=(sx-ox)/z,wy=(sy-oy)/z;z=clampZ(z*f);ox=sx-wx*z;oy=sy-wy*z;dirty=true}
 
 function hit(wx,wy){const{px,py,cell,order}=G,m=cell*.32;let near=-1;for(let k=order.length-1;k>=0;k--){const i=order[k];if(wx>=px[i]-m&&wx<px[i]+cell+m&&wy>=py[i]-m&&wy<py[i]+cell+m){
-    ctx.save();ctx.resetTransform();path(ctx,i%G.C,i/G.C|0,px[i],py[i]);const inside=ctx.isPointInPath(wx,wy);ctx.restore();
+    ctx.save();ctx.resetTransform();ctx.translate(px[i]+cell/2,py[i]+cell/2);ctx.rotate(restAngle(i));path(ctx,i%G.C,i/G.C|0,-cell/2,-cell/2);const inside=ctx.isPointInPath(wx,wy);ctx.restore();
     if(inside)return i;
     if(near<0&&Math.abs(wx-px[i]-cell/2)<cell*.56&&Math.abs(wy-py[i]-cell/2)<cell*.56)near=i;
   }}return near}
@@ -423,23 +460,26 @@ function snap(g){const{px,py,gid,groups,cell,C,R}=G,t=cell*.3;let again=true,n=0
 function pulse(){hearth.sound('snap');try{navigator.vibrate&&navigator.vibrate(12)}catch(e){}}
 
 const pts=new Map();let drag=null,pan=null,pinch=null;
-const W2=(sx,sy)=>[(sx-ox)/z,(sy-oy)/z];
+const W2=(sx,sy)=>{const [x,y]=plane(sx,sy);return [(x-ox)/z,(y-oy)/z]};
+function restAngle(i){
+  return G.N<=40&&G.gid[i]>=0&&G.groups.get(G.gid[i])?.length===1 ? .155*Math.sin(i*32.42+G.seed%1000):0;
+}
 cv.addEventListener('pointerdown',e=>{if(!G||G.loading)return;try{cv.setPointerCapture(e.pointerId)}catch(_){}pts.set(e.pointerId,[e.clientX,e.clientY]);
-  if(pts.size===1){const[wx,wy]=W2(e.clientX,e.clientY),i=G.done?-1:hit(wx,wy);if(i>=0){const g=G.gid[i];toTop(g);hearth.sound('pick');drag={g,wx,wy,id:e.pointerId,moved:false,since:performance.now(),slide:0};dirty=true}else pan={x:e.clientX,y:e.clientY}}
+  if(pts.size===1){const[wx,wy]=W2(e.clientX,e.clientY),i=G.done?-1:hit(wx,wy);if(i>=0){const g=G.gid[i];settling=null;toTop(g);hearth.sound('pick');drag={g,wx,wy,id:e.pointerId,moved:false,since:performance.now(),slide:0,lean:0};dirty=true}else pan={x:e.clientX,y:e.clientY}}
   else if(pts.size===2){drop();pan=null;const[a,b]=[...pts.values()];pinch={d:Math.hypot(a[0]-b[0],a[1]-b[1])||1,z0:z,w:W2((a[0]+b[0])/2,(a[1]+b[1])/2)}}});
 cv.addEventListener('pointermove',e=>{if(!pts.has(e.pointerId))return;pts.set(e.pointerId,[e.clientX,e.clientY]);
-  if(pinch&&pts.size>=2){const[a,b]=[...pts.values()];z=clampZ(pinch.z0*Math.hypot(a[0]-b[0],a[1]-b[1])/pinch.d);ox=(a[0]+b[0])/2-pinch.w[0]*z;oy=(a[1]+b[1])/2-pinch.w[1]*z;dirty=true}
+  if(pinch&&pts.size>=2){const[a,b]=[...pts.values()];z=clampZ(pinch.z0*Math.hypot(a[0]-b[0],a[1]-b[1])/pinch.d);const [u,v]=plane((a[0]+b[0])/2,(a[1]+b[1])/2);ox=u-pinch.w[0]*z;oy=v-pinch.w[1]*z;dirty=true}
   else if(drag&&e.pointerId===drag.id){const[wx,wy]=W2(e.clientX,e.clientY),dx=wx-drag.wx,dy=wy-drag.wy;if(performance.now()-drag.slide>90&&Math.hypot(dx,dy)*z>2){hearth.sound('slide');drag.slide=performance.now()}
-  drag.wx=wx;drag.wy=wy;for(const p of G.groups.get(drag.g)){G.px[p]+=dx;G.py[p]+=dy}drag.moved=true;dirty=true}
-  else if(pan){ox+=e.clientX-pan.x;oy+=e.clientY-pan.y;pan.x=e.clientX;pan.y=e.clientY;dirty=true}});
+  drag.lean=hearth.reduced.matches?0:.7*drag.lean+.3*Math.max(-.09,Math.min(.09,dx*z*.006));drag.wx=wx;drag.wy=wy;for(const p of G.groups.get(drag.g)){G.px[p]+=dx;G.py[p]+=dy}drag.moved=true;dirty=true}
+  else if(pan){const [u,v]=plane(e.clientX,e.clientY),[a,b]=plane(pan.x,pan.y);ox+=u-a;oy+=v-b;pan.x=e.clientX;pan.y=e.clientY;dirty=true}});
 const up=e=>{if(!pts.delete(e.pointerId))return;if(drag&&e.pointerId===drag.id)drop();if(pts.size<2)pinch=null;if(pts.size===1){const[p]=[...pts.values()];pan={x:p[0],y:p[1]}}else if(!pts.size)pan=null};
 cv.addEventListener('pointerup',up);cv.addEventListener('pointercancel',up);
 function drop(){const d=drag;drag=null;if(!d||!G)return;if(d.moved){
     const prev=G.groups.size;
     const dx=(Math.min(vw-8,Math.max(8,d.wx*z+ox))-ox)/z-d.wx;
-    const dy=(Math.min(vh-$('.gb').offsetHeight-8,Math.max($('#cabin').offsetHeight+8,d.wy*z+oy))-oy)/z-d.wy;
+    const dy=(Math.min(plane(0,vh-$('.gb').offsetHeight-8)[1],Math.max($('#cabin').offsetHeight+8,d.wy*z+oy))-oy)/z-d.wy;
     for(const p of G.groups.get(d.g)){G.px[p]+=dx;G.py[p]+=dy}
-    snap(d.g);if(prev===G.groups.size)hearth.sound('drop');changed()
+    snap(d.g);if(prev===G.groups.size){hearth.sound('drop');settling={g:d.g,time:performance.now()}}changed()
   }dirty=true}
 cv.addEventListener('wheel',e=>{if(!G)return;e.preventDefault();zoomAt(Math.exp(-e.deltaY*.0015),e.clientX,e.clientY)},{passive:false});
 
@@ -473,7 +513,7 @@ async function openGame(d,fresh){
   }
   await new Promise(r=>setTimeout(r,30));
   const C=+d.C,R=+d.R,N=C*R,cell=+d.cell||cellFor(C),pad=Math.ceil(cell*.32)+3,S=cell+2*pad,W=C*cell,H=R*cell;
-  G={id:d.id,scene:+d.scene||0,C,R,N,cell,pad,S,W,H,seed:+d.seed,elapsed:+d.elapsed||0,placed:0,done:false,loading:true};
+  settling=null;G={id:d.id,scene:+d.scene||0,C,R,N,cell,pad,S,W,H,seed:+d.seed,elapsed:+d.elapsed||0,placed:0,done:false,loading:true};
   const er=rng(G.seed);G.hs=new Int8Array((R-1)*C);G.hk=new Float32Array((R-1)*C);G.vs=new Int8Array(R*(C-1));G.vk=new Float32Array(R*(C-1));
   for(let i=0;i<G.hs.length;i++){G.hs[i]=er()<.5?1:-1;G.hk[i]=.85+er()*.25}
   for(let i=0;i<G.vs.length;i++){G.vs[i]=er()<.5?1:-1;G.vk[i]=.85+er()*.25}
@@ -484,11 +524,13 @@ async function openGame(d,fresh){
   if((fresh||!d.pos)&&N<=40){
     const sr=rng(G.seed), ids=Array.from({length:N},(_,i)=>i);
     for(let j=N-1;j>0;j--){const k=Math.floor(sr()*(j+1));[ids[j],ids[k]]=[ids[k],ids[j]]}
-    const wide=vw>vh,per=wide?5:C,step=1.65*cell;
+    const wide=vw>vh,per=wide?5:C,step=1.72*cell;
     ids.forEach((i,j)=>{
       const k=j>>1,along=((k%per)-(per-1)/2)*step,depth=(Math.floor(k/per)+.5)*step+.25*cell;
       G.px[i]=(wide?((j%2)?W+depth:-depth):W/2+along)-cell/2;
       G.py[i]=(wide?H/2+along:((j%2)?H+depth:-depth))-cell/2;
+      G.px[i]+=(sr()-.5)*cell*.16;
+      G.py[i]+=(sr()-.5)*cell*.16;
       G.gid[i]=i;
     });
   }else if(fresh||!d.pos){const sr=rng(G.seed^0x5bd1e995);for(let i=0;i<N;i++){let x,y;do{x=-W*.8+sr()*W*2.6;y=-H*.8+sr()*H*2.6}while(x>-cell*1.3&&x<W+cell*.3&&y>-cell*1.3&&y<H+cell*.3);G.px[i]=x;G.py[i]=y;G.gid[i]=i}}
