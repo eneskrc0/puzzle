@@ -1,8 +1,9 @@
 # Puzzle masası
 
-Tarayıcıda oynanan yapboz oyunu. 100, 300, 500, 1000 ve 2000 parçalık puzzle seçenekleri var.
+Tarayıcıda oynanan yapboz oyunu. 30, 35, 40, 100, 300, 500, 1000 ve 2000 parçalık puzzle seçenekleri var.
 
 ## Özellikler
+- Ege’de Akşam, Paris’te Bir Sahaf ve Mercan Bahçesi dahil dokuz görsel
 - E-posta ve şifreyle kayıt olma, giriş yapma, şifremi unuttum
 - Google hesabıyla tek tıkla giriş
 - İlerleme kişinin hesabına otomatik kaydedilir, her cihazdan kaldığı yerden devam eder

@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Puzzle masası</title>
-<meta name="claude:search" content="Tarayıcıda oynanan bir yapboz oyunu. 100 parçadan 2000 parçaya kadar puzzle seçilir, parçalar yeşil bir masada sürüklenip birleştirilir. İlerleme hesaba otomatik kaydedilir ve kalınan yerden devam edilir. Jigsaw puzzle, yapboz.">
+<meta name="claude:search" content="Tarayıcıda oynanan bir yapboz oyunu. 30 parçadan 2000 parçaya kadar puzzle seçilir, parçalar yeşil bir masada sürüklenip birleştirilir. İlerleme hesaba otomatik kaydedilir ve kalınan yerden devam edilir. Jigsaw puzzle, yapboz.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600&family=Nunito:wght@400;600;800&display=swap" rel="stylesheet">
@@ -39,7 +39,7 @@ button:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
 <header class="top" id="menuTop">
   <div>
     <h1>Puzzle masası</h1>
-    <p>1000 ve 2000 parçalık dev yapbozlar. Parçaları sürükle, uyanlar kendiliğinden yapışır. Nerede bıraktıysan oradan devam edersin.</p>
+    <p>30, 35 veya 40 parçayla başla, istersen 2000 parçaya kadar çık. Parçaları sürükle, uyanlar kendiliğinden yapışır. Nerede bıraktıysan oradan devam edersin.</p>
     <div class="acctRow"><div class="acct"><span class="dot" id="acctDot"></span><span id="acctTxt">Hesap kontrol ediliyor…</span></div><button id="acctBtn" class="lo" hidden></button></div>
   </div>
   <div class="hero"><img id="heroImg" alt=""></div>
@@ -285,11 +285,23 @@ function paint(x,idx,W,H){x.save();x.beginPath();x.rect(0,0,W,H);x.clip();SCENES
 
 /* ---------- Menü ---------- */
 const thumbs=SCENES.map((s,i)=>{const c=document.createElement('canvas');c.width=360;c.height=240;paint(c.getContext('2d'),i,360,240);return c.toDataURL('image/jpeg',.85)});
-$('#heroImg').src=thumbs[4];
-const SIZES=[100,300,500,1000,2000];
-const dims=n=>{const C=Math.round(Math.sqrt(n*1.5));return[C,Math.round(n/C)]};
+// Append to preserve scene numbers in existing local and cloud saves.
+const firstArtwork=SCENES.length;
+for(const [name,file] of [['Ege’de Akşam','e'],['Paris’te Bir Sahaf','p'],['Mercan Bahçesi','m']]){
+  const image=new Image();
+  image.src='art/'+file+'.webp';
+  thumbs.push(image.src);
+  SCENES.push([name,(ctx,W,H)=>{
+    const scale=Math.max(W/image.naturalWidth,H/image.naturalHeight);
+    const w=image.naturalWidth*scale,h=image.naturalHeight*scale;
+    ctx.drawImage(image,(W-w)/2,(H-h)/2,w,h);
+  },image]);
+}
+$('#heroImg').src=thumbs[firstArtwork];
+const SIZES=[30,35,40,100,300,500,1000,2000];
+const dims=n=>{if(n===30||n===35||n===40)return [n/5,5];const C=Math.round(Math.sqrt(n*1.5));return[C,Math.round(n/C)]};
 const cellFor=C=>Math.max(24,Math.min(90,Math.floor(1800/C)));
-let pickScene=0,pickSize=1000;
+let pickScene=firstArtwork,pickSize=30;
 function renderPick(){
   $('#scenes').innerHTML=SCENES.map((s,i)=>`<button class="sc" data-i="${i}" aria-pressed="${i===pickScene}"><img alt="" src="${thumbs[i]}"><span>${esc(s[0])}</span></button>`).join('');
   $('#sizes').innerHTML=SIZES.map(n=>`<button data-n="${n}" aria-pressed="${n===pickSize}">${n}</button>`).join('');
@@ -417,6 +429,15 @@ setInterval(()=>{if(G&&!G.loading&&!G.done&&!document.hidden){G.elapsed++;$('#hu
 async function openGame(d,fresh){
   $('#game').hidden=false;document.body.style.overflow='hidden';$('#winOv').hidden=true;$('#loadOv').hidden=false;$('#loadBar').style.width='0';$('#loadTxt').textContent='Resim hazırlanıyor…';
   ghost=false;$('#ghostBtn').setAttribute('aria-pressed','false');resize();
+  const artwork=SCENES[+d.scene]?.[2];
+  if(artwork){
+    try{await artwork.decode()}catch{
+      $('#game').hidden=true;
+      document.body.style.overflow='';
+      alert('Görsel yüklenemedi. Sayfayı yenileyip tekrar dene.');
+      return;
+    }
+  }
   await new Promise(r=>setTimeout(r,30));
   const C=+d.C,R=+d.R,N=C*R,cell=+d.cell||cellFor(C),pad=Math.ceil(cell*.32)+3,S=cell+2*pad,W=C*cell,H=R*cell;
   G={id:d.id,scene:+d.scene||0,C,R,N,cell,pad,S,W,H,seed:+d.seed,elapsed:+d.elapsed||0,placed:0,done:false,loading:true};
