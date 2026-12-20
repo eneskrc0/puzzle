@@ -328,11 +328,15 @@ const local={
   put(d){localStorage.setItem('puz:'+d.id,JSON.stringify(d))},
   del(id){try{localStorage.removeItem('puz:'+id)}catch(e){}}
 };
+// Inside the Claude app the page saves to the viewer's Claude account instead of Firebase.
+let cdb=null,cuid=null;
+const cpath=id=>'data/users/'+cuid+(id?'/'+id:'');
 const store={user:null,
-  async list(){if(this.user){const s=await fb.getDocs(userCol());return s.docs.map(d=>({...d.data(),id:d.id}))}return local.list()},
-  async get(id){if(this.user){const s=await fb.getDoc(fb.doc(userCol(),id));return s.exists()?{...s.data(),id}:null}return local.get(id)},
-  async put(d){if(this.user)return fb.setDoc(fb.doc(userCol(),d.id),d);local.put(d)},
-  async del(id){if(this.user)return fb.deleteDoc(fb.doc(userCol(),id));local.del(id)}
+  get synced(){return !!(cdb||this.user)},
+  async list(){if(cdb){const s=await cdb.collection(cpath()).get();return s.docs.map(d=>{const v=d.data();return{...v,id:v.id||d.id}})}if(this.user){const s=await fb.getDocs(userCol());return s.docs.map(d=>({...d.data(),id:d.id}))}return local.list()},
+  async get(id){if(cdb){const s=await cdb.doc(cpath(id)).get();return s.exists?{...s.data(),id}:null}if(this.user){const s=await fb.getDoc(fb.doc(userCol(),id));return s.exists()?{...s.data(),id}:null}return local.get(id)},
+  async put(d){if(cdb)return cdb.doc(cpath(d.id)).set(d);if(this.user)return fb.setDoc(fb.doc(userCol(),d.id),d);local.put(d)},
+  async del(id){if(cdb)return cdb.doc(cpath(id)).delete();if(this.user)return fb.deleteDoc(fb.doc(userCol(),id));local.del(id)}
 };
 const timeout=(p,ms)=>Promise.race([p,new Promise(r=>setTimeout(()=>r(null),ms))]);
 const fmtT=s=>{s=s|0;const h=s/3600|0,m=(s%3600)/60|0,ss=s%60;return h?`${h} sa ${m} dk`:m?`${m} dk ${ss} sn`:`${ss} sn`};
@@ -764,7 +768,7 @@ function ser(){const{px,py,gid,N}=G,pos=new Array(N*2);for(let i=0;i<N;i++){pos[
   return{id:G.id,scene:G.scene,C:G.C,R:G.R,cell:G.cell,seed:G.seed,N,pos:pos.join(','),g:Array.from(gid).join(','),placed:G.placed,elapsed:G.elapsed,done:!!G.done,updated:Date.now(),v:1}}
 async function save(){clearTimeout(saveT);if(!G||G.loading||!pendingSave)return;if(saving){await saving;return save()}
   pendingSave=false;const data=ser();setStatus('Kaydediliyor…');
-  saving=Promise.resolve().then(()=>store.put(data)).then(()=>setStatus(store.user?'Hesabına kaydedildi':'Bu cihaza kaydedildi'),()=>{pendingSave=true;setStatus('Kaydedilemedi, tekrar denenecek');saveT=setTimeout(save,8000)}).finally(()=>saving=null);
+  saving=Promise.resolve().then(()=>store.put(data)).then(()=>setStatus(store.synced?'Hesabına kaydedildi':'Bu cihaza kaydedildi'),()=>{pendingSave=true;setStatus('Kaydedilemedi, tekrar denenecek');saveT=setTimeout(save,8000)}).finally(()=>saving=null);
   return saving}
 document.addEventListener('visibilitychange',()=>{if(document.hidden)save()});
 addEventListener('pagehide',()=>save());
@@ -805,8 +809,8 @@ async function openGame(d,fresh){
   }
   if(collect)arrange(false,true);
   if(artwork)prepareDetail(G);
-  setStatus(store.user?'Hesabına kaydediliyor':'Bu cihaza kaydediliyor');
-  if(fresh){pendingSave=true;save()}else setStatus(store.user?'Hesabına kaydedildi':'Bu cihaza kaydedildi');
+  setStatus(store.synced?'Hesabına kaydediliyor':'Bu cihaza kaydediliyor');
+  if(fresh){pendingSave=true;save()}else setStatus(store.synced?'Hesabına kaydedildi':'Bu cihaza kaydedildi');
   if(G.done){$('#winTxt').textContent=`${N} parça, toplam süre ${fmtT(G.elapsed)}.`;$('#winOv').hidden=false}
 }
 function win(){G.done=true;pendingSave=true;save();$('#winTxt').textContent=`${G.N} parçayı ${fmtT(G.elapsed)} içinde bitirdin. Harika iş!`;setTimeout(()=>$('#winOv').hidden=false,400)}
@@ -829,6 +833,7 @@ function setMode(m){mode=m;const up=m==='up';$('#tabIn').setAttribute('aria-pres
   $('#aSubmit').textContent=up?'Kayıt ol':'Giriş yap';$('#aPass').autocomplete=up?'new-password':'current-password';$('#aErr').hidden=$('#aOk').hidden=true}
 $('#tabIn').addEventListener('click',()=>setMode('in'));$('#tabUp').addEventListener('click',()=>setMode('up'));
 function view(){
+  if(cdb){$('#authSec').hidden=true;$('#savedSec').hidden=$('#newSec').hidden=false;$('#acctDot').classList.add('on');$('#acctBtn').hidden=true;$('#acctTxt').textContent='Claude hesabınla giriş yaptın, ilerlemen her cihazda seninle';return}
   const showAuth=!store.user&&!guest&&!noAuth;
   $('#authSec').hidden=!showAuth;$('#savedSec').hidden=showAuth;$('#newSec').hidden=showAuth;
   $('#acctDot').classList.toggle('on',!!store.user);const btn=$('#acctBtn');
@@ -856,6 +861,12 @@ async function onUser(u){store.user=u||null;if(u)guest=false;view();if(u)await m
 
 /* ---------- Başlangıç ---------- */
 async function init(){
+  for(let k=0;k<10&&!window.claude?.use;k++)await new Promise(r=>setTimeout(r,100));
+  if(window.claude?.use){
+    try{const[db,user]=await Promise.all([timeout(window.claude.use('db'),10000),timeout(window.claude.use('user'),10000)]);
+      const uid=db&&user&&await timeout(user.id(),8000);
+      if(uid){cdb=db;cuid=uid;view();return refreshSaved()}}catch(e){}
+  }
   const cfg=window.FIREBASE_CONFIG;
   if(cfg&&cfg.apiKey){
     try{const B='https://www.gstatic.com/firebasejs/10.14.1/';
