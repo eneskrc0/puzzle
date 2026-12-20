@@ -9,6 +9,15 @@
 - Misafir modu. Giriş yapılınca misafir puzzle'ları hesaba taşınıyor
 - firestore.rules ile herkes sadece kendi kaydını görebiliyor
 
+## 20 Aralık 2026 akşam, performans ve hata düzeltmeleri
+- Masa ve yerleşmiş parçalar artık bir kez çiziliyor. Sürüklenen parça ayrı ince bir katmanda çiziliyor. 2000 parçada sürükleme karesi yaklaşık 300-1000 ms'den 3 ms'ye indi
+- Ekran sadece bir şey değişince yenileniyor. Boşta işlemci kullanımı yüzde 100'den yaklaşık yüzde 3'e indi (ısınma ve pil)
+- Yakınlaştırırken yerleşmiş parçalar tek tek değil, hazır tahta görüntüsünden çiziliyor
+- İki parmakla yakınlaştırma ve kaydırma sırasında keskin yeniden çizim en fazla 180 ms'de bir yapılıyor
+- Çizim yüzeyi telefon ekranına göre küçültüldü (9,5 milyon pikselden 6 milyona)
+- Hata düzeltildi. Telefonda adres çubuğu açılıp kapanınca yakınlaştırma sıfırlanıyordu
+- Hata düzeltildi. Menüye dönünce büyük resim katmanları hafızada kalıyordu, birkaç büyük puzzle sonrası iPhone'da çökme riski vardı
+
 ## Yapılacaklar
 - [ ] Firebase projesini kurup firebase-config.js dosyasını doldurmak (adımlar README içinde)
 - [ ] GitHub Pages'i açmak

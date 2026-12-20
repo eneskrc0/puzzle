@@ -356,6 +356,8 @@ $('#startBtn').addEventListener('click',()=>{const[C,R]=dims(pickSize);openGame(
 
 /* ---------- Oyun ---------- */
 const cv=$('#cv'),ctx=cv.getContext('2d');
+// Pieces in hand go on a transparent layer above the table, so the table is not redrawn while dragging.
+const fg=document.createElement('canvas');fg.setAttribute('aria-hidden','true');fg.style.pointerEvents='none';cv.after(fg);const fctx=fg.getContext('2d');
 let G=null,dpr=1,vw=0,vh=0,z=1,ox=0,oy=0,dirty=false,ghost=false;
 const TP=[[.35,0],[.42,0],[.3,.27],[.5,.27],[.7,.27],[.58,0],[.65,0]];
 function sgn(c,r,s){const{C,R,hs,vs}=G;if(s===0)return r?-hs[(r-1)*C+c]:0;if(s===1)return c<C-1?vs[r*(C-1)+c]:0;if(s===2)return r<R-1?hs[r*C+c]:0;return c?-vs[r*(C-1)+c-1]:0}
@@ -369,7 +371,7 @@ function path(x,c,r,X,Y){const s=G.cell;x.beginPath();x.moveTo(X,Y);
 // Use the original photograph for each cut. Procedural art is rendered once at print resolution.
 function imageRegion(dest,x,y,w,h,dx,dy){
   const {src,texScale,texX,texY}=G;
-  const hi=dest===ctx&&G.detail&&magnification>1.25;
+  const hi=(dest===ctx||dest===fctx)&&G.detail&&magnification>1.25;
   const ratio=hi?2:1;
   dest.drawImage(hi?G.detail:src,(texX+x*texScale)*ratio,(texY+y*texScale)*ratio,w*texScale*ratio,h*texScale*ratio,dx,dy,w,h);
 }
@@ -406,7 +408,7 @@ function prepareDetail(game){
       if(G!==game)return;
       layer.width=2*w;layer.height=2*h;
       pen.putImageData(new ImageData(new Uint8ClampedArray(data),2*w,2*h),0,0);
-      game.detail=layer;dirty=true;
+      game.detail=layer;invalidate();
     };
     worker.onerror=()=>worker.terminate();
     worker.postMessage({pixels,w,h},[pixels]);
@@ -424,7 +426,7 @@ function allocateTextures(art){
     const pen=G.src.getContext('2d');pen.scale(G.texScale,G.texScale);paint(pen,scene,W,H);
   }
   G.board=document.createElement('canvas');
-  const boardScale=Math.min(G.texScale,2048/W);G.board.width=Math.ceil(W*boardScale);G.board.height=Math.ceil(H*boardScale);
+  const boardScale=Math.min(G.texScale,Math.sqrt(5e6/(W*H)));G.board.width=Math.ceil(W*boardScale);G.board.height=Math.ceil(H*boardScale);
   G.bctx=G.board.getContext('2d');G.bctx.scale(boardScale,boardScale);
   if(G.N>100){
     G.atlas=document.createElement('canvas');G.atlas.width=C*S;G.atlas.height=R*S;
@@ -442,14 +444,17 @@ function rasterizeView(){
   cropW=Math.max(1,Math.min(vw,Math.max(...xs)+8/m)-cropX);
   cropH=Math.max(1,Math.min(vh,Math.max(...ys)+8/m)-cropY);
 
-  dpr=Math.min((devicePixelRatio||1)*m*1.8,4096/Math.max(cropW,cropH),Math.sqrt(9500000/(cropW*cropH)));
+  dpr=Math.min((devicePixelRatio||1)*m*1.35,4096/Math.max(cropW,cropH),Math.sqrt(6e6/(cropW*cropH)));
   const width=Math.round(cropW*dpr),height=Math.round(cropH*dpr);
   // Keep the backing pixels through CSS perspective, without a low-res intermediate surface.
-  Object.assign(cv.style,{left:cropX+'px',top:cropY+'px',width:width+'px',height:height+'px',
-    transformOrigin:'0 0',transform:'scale('+cropW/width+','+cropH/height+')'});
-  if(cv.width!==width)cv.width=width;
-  if(cv.height!==height)cv.height=height;
-  ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality=m>1.25?'low':'high';dirty=true;
+  for(const c of [cv,fg]){
+    Object.assign(c.style,{position:'absolute',left:cropX+'px',top:cropY+'px',width:width+'px',height:height+'px',
+      transformOrigin:'0 0',transform:'scale('+cropW/width+','+cropH/height+')'});
+    if(c.width!==width)c.width=width;
+    if(c.height!==height)c.height=height;
+  }
+  fgBox=null;fctx.imageSmoothingEnabled=true;fctx.imageSmoothingQuality=m>1.25?'low':'high';
+  ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality=m>1.25?'low':'high';invalidate();
 }
 // Perspective projection about the near edge. Invert the same homography for every pointer.
 let slope=0,stretch=1,settling=null;
@@ -457,8 +462,8 @@ function plane(x,y){
   const v=(y-vh)/(stretch+slope*(y-vh));
   return [vw/2+(x-vw/2)*(1-slope*v),vh+v];
 }
-function resize(){vw=innerWidth;vh=innerHeight;stretch=vw>vh?1.36:1.23;
-  slope=(stretch-1)/Math.max(1,vh-$('#cabin').offsetHeight);
+function resize(){vw=innerWidth;vh=innerHeight;stretch=vw>vh?1.36:1.23;cabinH=$('#cabin').offsetHeight;
+  slope=(stretch-1)/Math.max(1,vh-cabinH);
   $('#planeLayer').style.transform='matrix3d(1,0,0,0,0,'+stretch+',0,'+(-slope)+',0,0,1,0,0,0,0,1)';
   rasterizeView()}
 // Only viewport dimensions and puzzle size determine the board transform.
@@ -503,7 +508,7 @@ function arrange(edges=false,initial=false){
     const [x,y]=points[edges?k:Math.floor(k*points.length/free.length)];
     px[i]=x;py[i]=y;
   });
-  settling=null;dirty=true;
+  settling=null;invalidate();
   if(!initial){changed();toast(edges?count+' kenar parçası ayrıldı.':free.length+' parça toplandı.')}
 }
 function constrainGroup(members){
@@ -519,25 +524,30 @@ function constrainGroup(members){
 addEventListener('resize',()=>{
   const wide=vw>vh;
   if(vw===innerWidth&&vh===innerHeight)return;
+  const sameWidth=vw===innerWidth;
   if(drag)drop();
-  resize();resetLens();
+  resize();if(!sameWidth)resetLens();else invalidate();
   if(G&&!G.loading){
     fitBoard();
     if(wide!==(vw>vh))arrange(false,true);
     for(const m of G.groups.values())constrainGroup(m);
   }
 });
-function draw(){dirty=false;const{W,H,pad,S,C,atlas,px,py,order}=G;
-  ctx.setTransform(1,0,0,1,0,0);ctx.clearRect(0,0,cv.width,cv.height);
-  ctx.setTransform(cv.width/cropW*z,0,0,cv.height/cropH*z,cv.width/cropW*(ox-cropX),cv.height/cropH*(oy-cropY));
-  ctx.save();
-  // Clip in table coordinates, avoiding compositor flattening of the zoomed canvas.
-  const wide=vw>vh,top=$('#cabin').offsetHeight,corner=wide ? .15:.13;
-  ctx.beginPath();
-  for(const [u,v] of [[corner,top],[1-corner,top],[1,vh*(wide ? .64:.35)],[1,vh*(wide ? .893:.903)],[0,vh*(wide ? .893:.903)],[0,vh*(wide ? .64:.35)]]){
-    const [a,b]=plane(u*vw,v);ctx.lineTo((a-ox)/z,(b-oy)/z);
+let cacheOK=false,cabinH=0,fgBox=null;const B=[0,0,0,0];
+function invalidate(){cacheOK=false;mark()}
+const moving=g=>(drag&&g===drag.g)||(settling&&g===settling.g);
+function toWorld(c){c.setTransform(c.canvas.width/cropW*z,0,0,c.canvas.height/cropH*z,c.canvas.width/cropW*(ox-cropX),c.canvas.height/cropH*(oy-cropY))}
+function tableClip(c){
+  const wide=vw>vh,corner=wide ? .15:.13;c.beginPath();
+  for(const [u,v] of [[corner,cabinH],[1-corner,cabinH],[1,vh*(wide ? .64:.35)],[1,vh*(wide ? .893:.903)],[0,vh*(wide ? .893:.903)],[0,vh*(wide ? .64:.35)]]){
+    const [a,b]=plane(u*vw,v);c.lineTo((a-ox)/z,(b-oy)/z);
   }
-  ctx.closePath();ctx.clip();ctx.save();
+  c.closePath();c.clip();
+}
+// Everything except the group in hand is drawn once into a cache. Dragging only redraws the moving group.
+function drawStatic(ctx){const{W,H,C,order}=G;
+  ctx.setTransform(1,0,0,1,0,0);ctx.clearRect(0,0,ctx.canvas.width,ctx.canvas.height);
+  toWorld(ctx);ctx.save();tableClip(ctx);ctx.save();
   const rim=2.4/z;
   ctx.shadowColor='#47372644';ctx.shadowBlur=10*dpr;ctx.shadowOffsetY=5*dpr;
   ctx.fillStyle='#a99882';ctx.fillRect(-rim,-rim,W+2*rim,H+2*rim+3/z);
@@ -548,19 +558,38 @@ function draw(){dirty=false;const{W,H,pad,S,C,atlas,px,py,order}=G;
   ctx.strokeStyle='#96826c80';ctx.lineWidth=3/z;ctx.strokeRect(0,0,W,H);
   ctx.globalAlpha=.115;imageRegion(ctx,0,0,W,H,0,0);ctx.restore();
   if(ghost){ctx.globalAlpha=.3;imageRegion(ctx,0,0,W,H,0,0);ctx.globalAlpha=1}
-  if(magnification<=1.25)ctx.drawImage(G.board,0,0,W,H);
-  const x0=(cropX-ox)/z-S,y0=(cropY-oy)/z-S,x1=(cropX+cropW-ox)/z+S,y1=(cropY+cropH-oy)/z+S;
-  if(magnification>1.25&&G.placed){
-    for(let i=0;i<G.N;i++){
-      if(G.gid[i]>=0)continue;
-      const c=i%C,r=i/C|0,x=c*G.cell,y=r*G.cell;
-      if(x<x0||x>x1||y<y0||y>y1)continue;
-      face(ctx,i,x,y);path(ctx,c,r,x,y);
-      ctx.strokeStyle='#36211759';ctx.lineWidth=.85/(z*magnification);ctx.stroke();
-    }
+  const crisp=G.N<=100&&magnification>1.25;
+  if(!crisp)ctx.drawImage(G.board,0,0,W,H);
+  else if(G.placed)for(let i=0;i<G.N;i++){
+    if(G.gid[i]>=0)continue;
+    const c=i%C,r=i/C|0,x=c*G.cell,y=r*G.cell;
+    if(x<B[0]||x>B[2]||y<B[1]||y>B[3])continue;
+    face(ctx,i,x,y);path(ctx,c,r,x,y);
+    ctx.strokeStyle='#36211759';ctx.lineWidth=.85/(z*magnification);ctx.stroke();
   }
-  for(const i of order){const x=px[i],y=py[i];if(x<x0||y<y0||x>x1||y>y1)continue;const held=drag&&G.gid[i]===drag.g;
-    const now=performance.now(),land=settling?.g===G.gid[i]?Math.max(0,1-(now-settling.time)/165):0;
+  const now=performance.now();
+  for(const i of order)if(!moving(G.gid[i]))pieceOn(ctx,i,now);
+  ctx.restore();
+}
+function draw(){dirty=false;const{S,cell}=G;
+  B[0]=(cropX-ox)/z-S;B[1]=(cropY-oy)/z-S;B[2]=(cropX+cropW-ox)/z+S;B[3]=(cropY+cropH-oy)/z+S;
+  const now=performance.now();
+  if(settling&&now-settling.time>170){settling=null;cacheOK=false}
+  if(!cacheOK){drawStatic(ctx);cacheOK=true}
+  const sx=fg.width/cropW,sy=fg.height/cropH;
+  if(fgBox){fctx.setTransform(1,0,0,1,0,0);fctx.clearRect(...fgBox);fgBox=null}
+  const g=drag?drag.g:settling?.g,m=g!=null&&G.groups.get(g);
+  if(m){
+    let a=1e9,b=1e9,c=-1e9,d=-1e9;for(const i of m){a=Math.min(a,G.px[i]);b=Math.min(b,G.py[i]);c=Math.max(c,G.px[i]);d=Math.max(d,G.py[i])}
+    const k=cell*.9+24/z;
+    const x0=Math.max(0,Math.floor(sx*((a-k)*z+ox-cropX))),y0=Math.max(0,Math.floor(sy*((b-k-12/z)*z+oy-cropY)));
+    const x1=Math.min(fg.width,Math.ceil(sx*((c+cell+k)*z+ox-cropX))),y1=Math.min(fg.height,Math.ceil(sy*((d+cell+k)*z+oy-cropY)));
+    if(x1>x0&&y1>y0){fgBox=[x0,y0,x1-x0,y1-y0];toWorld(fctx);fctx.save();tableClip(fctx);for(const i of m)pieceOn(fctx,i,now);fctx.restore()}
+  }
+  if(settling)dirty=true;
+}
+function pieceOn(ctx,i,now){const{pad,S,C,atlas,px,py}=G,x=px[i],y=py[i];if(x<B[0]||y<B[1]||x>B[2]||y>B[3])return;const held=drag&&G.gid[i]===drag.g;
+    const land=settling?.g===G.gid[i]?Math.max(0,1-(now-settling.time)/165):0;
     const lift=hearth.reduced.matches?(held?1:0):held?1-Math.pow(Math.max(0,1-(now-drag.since)/135),3):land*land;
     if((held&&lift<1)||land)dirty=true;
     const single=G.groups.get(G.gid[i]).length===1;
@@ -587,9 +616,10 @@ function draw(){dirty=false;const{W,H,pad,S,C,atlas,px,py,order}=G;
         path(ctx,i%C,i/C|0,x,y+depth*.55/z);ctx.fillStyle='#d4ab76';ctx.fill();
       }
     }
-    if(!big||magnification>1.25)face(ctx,i,x,y);
+    const sharp=magnification>1.25&&z*magnification*(devicePixelRatio||1)>1.5;
+    if(!big||sharp)face(ctx,i,x,y);
     else ctx.drawImage(atlas,(i%C)*S,(i/C|0)*S,S,S,x-pad,y-pad,S,S);
-    if(big&&magnification>1.25){path(ctx,i%C,i/C|0,x,y);ctx.lineWidth=.8/(z*magnification);ctx.strokeStyle="#ffefd6aa";ctx.stroke()}
+    if(big&&sharp){path(ctx,i%C,i/C|0,x,y);ctx.lineWidth=.8/(z*magnification);ctx.strokeStyle="#ffefd6aa";ctx.stroke()}
     if(!big){
       path(ctx,i%C,i/C|0,x,y);
       ctx.lineWidth=1.1/(z*magnification);
@@ -598,12 +628,13 @@ function draw(){dirty=false;const{W,H,pad,S,C,atlas,px,py,order}=G;
       ctx.strokeStyle=bevel;ctx.stroke();ctx.restore()
     }
   }
-  ctx.restore();
-}
-(function loop(){if(G&&dirty&&!G.loading)draw();requestAnimationFrame(loop)})();
+// Frames are requested only when something changed. An idle table costs nothing.
+let frameId=0;
+function kick(){if(!frameId)frameId=requestAnimationFrame(()=>{frameId=0;if(G&&dirty&&!G.loading)draw();if(dirty&&G)kick()})}
+function mark(){dirty=true;kick()}
 
 function tableBottom(){return Math.min(vh*(vw>vh ? .893:.903),$('.gb').getBoundingClientRect().top)}
-function fitRect(x0,y0,x1,y1){const top=$('#cabin').offsetHeight+4,bot=vh-plane(0,tableBottom()-6)[1],aw=vw*(vw>vh ? .914:.878)-6,ah=Math.max(80,vh-top-bot);z=Math.min(aw/(x1-x0),ah/(y1-y0));ox=(vw-(x1-x0)*z)/2-x0*z;oy=top+(ah-(y1-y0)*z)/2-y0*z;dirty=true}
+function fitRect(x0,y0,x1,y1){const top=$('#cabin').offsetHeight+4,bot=vh-plane(0,tableBottom()-6)[1],aw=vw*(vw>vh ? .914:.878)-6,ah=Math.max(80,vh-top-bot);z=Math.min(aw/(x1-x0),ah/(y1-y0));ox=(vw-(x1-x0)*z)/2-x0*z;oy=top+(ah-(y1-y0)*z)/2-y0*z;invalidate()}
 function hit(wx,wy){const{px,py,cell,order}=G,m=cell*.32;let near=-1;for(let k=order.length-1;k>=0;k--){const i=order[k];if(wx>=px[i]-m&&wx<px[i]+cell+m&&wy>=py[i]-m&&wy<py[i]+cell+m){
     ctx.save();ctx.resetTransform();ctx.translate(px[i]+cell/2,py[i]+cell/2);ctx.rotate(restAngle(i));path(ctx,i%G.C,i/G.C|0,-cell/2,-cell/2);const inside=ctx.isPointInPath(wx,wy);ctx.restore();
     if(inside)return i;
@@ -624,13 +655,20 @@ let drag=null;
 // Camera gestures transform the room, table and pieces together in screen space.
 const camera=$('#camera'), fingers=new Map();
 let magnification=1,offsetX=0,offsetY=0,pinch=null,pan=null;
+let rasterT=0,lastRaster=0;
+// While fingers move, the CSS camera scales the last frame; redraw sharply at most every 180 ms and once at the end.
+function scheduleRaster(){
+  clearTimeout(rasterT);const now=performance.now();
+  if(!(pinch||pan)||now-lastRaster>180){lastRaster=now;rasterizeView()}
+  else rasterT=setTimeout(()=>{lastRaster=performance.now();rasterizeView()},120);
+}
 function zoomLimit(){return G?.N>100?8:3}
 function setView(scale,x,y){
   magnification=Math.max(1,Math.min(zoomLimit(),scale));
   const bound=(v,size)=>Math.max(size*(1-magnification),Math.min(0,v));
   offsetX=bound(x,vw);offsetY=bound(y,vh);
   if(magnification>1.25)prepareDetail(G);
-  rasterizeView();
+  scheduleRaster();
   camera.style.transform='translate('+offsetX+'px,'+offsetY+'px) scale('+magnification+')';
   camera.classList.toggle('zoomed',magnification>1);
   $('#zoomReset').textContent='%'+Math.round(magnification*100);
@@ -659,7 +697,7 @@ camera.addEventListener('pointerdown',e=>{
   if(drag){
     const dx=drag.startX-drag.wx,dy=drag.startY-drag.wy;
     for(const i of G.groups.get(drag.g)){G.px[i]+=dx;G.py[i]+=dy}
-    drag=null;dirty=true;
+    drag=null;invalidate();
   }
   const [a,b]=fingers.values();
   pinch={distance:Math.max(1,Math.hypot(a[0]-b[0],a[1]-b[1])),scale:magnification,
@@ -701,21 +739,21 @@ cv.addEventListener('pointerdown',e=>{
   e.preventDefault();
   try{cv.setPointerCapture(e.pointerId)}catch{}
   const g=G.gid[i];settling=null;toTop(g);hearth.sound('pick');
-  drag={g,wx,wy,startX:wx,startY:wy,id:e.pointerId,moved:false,since:performance.now(),slide:0,lean:0};dirty=true;
+  drag={g,wx,wy,startX:wx,startY:wy,id:e.pointerId,moved:false,since:performance.now(),slide:0,lean:0};invalidate();
 });
 cv.addEventListener('pointermove',e=>{
   if(!drag||e.pointerId!==drag.id)return;
   const [wx,wy]=W2(e.clientX,e.clientY),dx=wx-drag.wx,dy=wy-drag.wy;
   if(performance.now()-drag.slide>90&&Math.hypot(dx,dy)*z>2){hearth.sound('slide');drag.slide=performance.now()}
-  drag.lean=hearth.reduced.matches?0:.7*drag.lean+.3*Math.max(-.09,Math.min(.09,dx*z*.006));drag.wx=wx;drag.wy=wy;for(const p of G.groups.get(drag.g)){G.px[p]+=dx;G.py[p]+=dy}drag.moved=true;dirty=true;
+  drag.lean=hearth.reduced.matches?0:.7*drag.lean+.3*Math.max(-.09,Math.min(.09,dx*z*.006));drag.wx=wx;drag.wy=wy;for(const p of G.groups.get(drag.g)){G.px[p]+=dx;G.py[p]+=dy}drag.moved=true;mark();
 });
 const up=e=>{if(drag&&e.pointerId===drag.id)drop()};
 for(const type of ['pointerup','pointercancel','lostpointercapture'])cv.addEventListener(type,up);
 function drop(){const d=drag;drag=null;if(!d||!G)return;if(d.moved){
     const prev=G.groups.size;
     constrainGroup(G.groups.get(d.g));
-    snap(d.g);if(prev===G.groups.size){hearth.sound('drop');settling={g:d.g,time:performance.now()}}changed()
-  }dirty=true}
+    snap(d.g);if(prev===G.groups.size){hearth.sound('drop');settling={g:d.g,time:performance.now()};mark();return changed()}changed()
+  }invalidate()}
 function hud(){const p=G.placed/G.N;$('#hudPct').textContent='%'+Math.floor(p*100);$('#hudTxt').textContent=`${G.placed} / ${G.N} parça yerinde`;$('#hudBar').style.width=(p*100)+'%';$('#hudTime').textContent=fmtT(G.elapsed)}
 let toastT=0;function toast(t){const el=$('#toast');el.textContent=t;el.hidden=false;clearTimeout(toastT);toastT=setTimeout(()=>el.hidden=true,2600)}
 const setStatus=t=>$('#saveTxt').textContent=t;
@@ -772,9 +810,12 @@ async function openGame(d,fresh){
   if(G.done){$('#winTxt').textContent=`${N} parça, toplam süre ${fmtT(G.elapsed)}.`;$('#winOv').hidden=false}
 }
 function win(){G.done=true;pendingSave=true;save();$('#winTxt').textContent=`${G.N} parçayı ${fmtT(G.elapsed)} içinde bitirdin. Harika iş!`;setTimeout(()=>$('#winOv').hidden=false,400)}
-async function closeGame(){detailWorker?.terminate();if(G&&!G.loading){pendingSave=true;await save()}G=null;drag=null;settling=null;$('#game').hidden=true;document.body.style.overflow='';refreshSaved()}
+async function closeGame(){detailWorker?.terminate();if(G&&!G.loading){pendingSave=true;await save()}
+  // Phones keep canvas memory until the pixels are released. Free big layers before the next puzzle.
+  if(G)for(const c of [G.atlas,G.board,G.detail,G.src])if(c instanceof HTMLCanvasElement)c.width=c.height=0;
+  fgBox=null;fctx.clearRect(0,0,fg.width,fg.height);G=null;drag=null;settling=null;$('#game').hidden=true;document.body.style.overflow='';refreshSaved()}
 $('#backBtn').addEventListener('click',closeGame);$('#winBtn').addEventListener('click',closeGame);
-$('#ghostBtn').addEventListener('click',e=>{ghost=!ghost;e.currentTarget.setAttribute('aria-pressed',ghost);dirty=true});
+$('#ghostBtn').addEventListener('click',e=>{ghost=!ghost;e.currentTarget.setAttribute('aria-pressed',ghost);invalidate()});
 $('#collectBtn').onclick=()=>{if(G&&!G.loading&&!drag)arrange()};
 $('#edgeBtn').onclick=()=>{if(G&&!G.loading&&!drag)arrange(true)};
 
