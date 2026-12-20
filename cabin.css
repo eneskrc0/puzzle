@@ -27,7 +27,7 @@ main{border-radius:0}
 #firelight{position:absolute;width:42%;height:59%;left:29%;top:18%;mix-blend-mode:screen;opacity:.64;clip-path:inset(12% 20% 15%)}
 #wood{position:absolute;top:var(--edge);height:34%;width:60%;left:20%;background:radial-gradient(ellipse 48% 90% at 50% 0%,#fff9de66,transparent);opacity:var(--glow,.5)}
 #surface{position:absolute;inset:0;clip-path:polygon(var(--corner) var(--edge),calc(100% - var(--corner)) var(--edge),100% 64%,100% var(--front),0 var(--front),0 64%)}
-#cv{cursor:grab;transform-origin:50% 100%}
+#cv{cursor:default;transform-origin:50% 100%}
 #cv:active{cursor:grabbing}
 .gt,.gb{background:none;gap:10px;align-items:center;padding-inline:2.2vw}
 .gt{padding-top:calc(14px + env(safe-area-inset-top))}
@@ -42,8 +42,6 @@ main{border-radius:0}
 .hud small{font-size:11px;color:#605b4e}
 .pb{height:3px;background:#e5dfd4;margin-top:3px}
 #soundBtn{margin-left:auto;display:grid;place-items:center;padding:0;width:42px;flex:none;height:42px}
-#zinBtn,#zoutBtn{font-size:21px;padding:0;width:40px}
-#zoutBtn{border-left:1px solid #d8cfc0;border-radius:0}
 .ov{background:#f5ecdbba;color:var(--ink);backdrop-filter:blur(9px)}
 .ov p{color:#554d40}.lpb{background:#bdb4a4}
 @media(max-aspect-ratio:1/1){
@@ -61,9 +59,9 @@ main{border-radius:0}
  .gb button{font-size:12px;padding:0 9px}
  .hud b{font-size:12px}.hud small{font-size:10px}
  #saveTxt{display:none}.gt .hud:first-of-type{display:flex;gap:6px;align-items:center}.pb{display:none}
- #zinBtn,#zoutBtn{width:32px}
 }
 @media(max-height:555px),(max-width:355px){
  .gt{padding-top:4px;gap:4px}.gt .hud{padding:5px 10px}.gt .hud small,.pb{display:none}
  .gb{bottom:3px;padding:1px 3px}.gbar button{min-height:34px;font-size:11px;padding:0 8px}#soundBtn{width:34px;height:34px}
 }
+#collectBtn{background:var(--acc);color:var(--accInk)}#game{overscroll-behavior:none}

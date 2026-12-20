@@ -9,7 +9,7 @@ Tarayıcıda oynanan yapboz oyunu. 30, 35, 40, 100, 300, 500, 1000 ve 2000 parç
 - İlerleme kişinin hesabına otomatik kaydedilir, her cihazdan kaldığı yerden devam eder
 - Misafir olarak oynama (ilerleme sadece o tarayıcıda), sonra giriş yapınca misafir puzzle'ları hesaba taşınır
 - Parçalar sürüklenir, doğru yerine ya da uyan komşusuna yaklaşınca kendiliğinden yapışır
-- Telefonda iki parmakla yakınlaştırma, önizleme, kenar parçalarını ayırma, süre ve ilerleme
+- Sabit tahta, serbest parçaları toplama, önizleme, kenar parçalarını ayırma, süre ve ilerleme
 
 ## Dosyalar
 | Dosya | Ne işe yarar |
