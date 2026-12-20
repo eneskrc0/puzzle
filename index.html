@@ -295,9 +295,10 @@ const thumbs=SCENES.map((s,i)=>{const c=document.createElement('canvas');c.width
 // Append to preserve scene numbers in existing local and cloud saves.
 const firstArtwork=SCENES.length;
 for(const [name,file] of [['Ege’de Akşam','e'],['Paris’te Bir Sahaf','p'],['Mercan Bahçesi','m']]){
+  // Small previews in the menu. The 4608 px artwork is downloaded only when a puzzle opens.
   const image=new Image();
-  image.src='art/'+file+'.webp';
-  thumbs.push(image.src);
+  image.dataset.src='art/'+file+'.webp';
+  thumbs.push('art/'+file+'_t.webp');
   SCENES.push([name,(ctx,W,H)=>{
     const scale=Math.max(W/image.naturalWidth,H/image.naturalHeight);
     const w=image.naturalWidth*scale,h=image.naturalHeight*scale;
@@ -398,7 +399,8 @@ function bake(i){
 }
 let detailWorker;
 function prepareDetail(game){
-  if(!game?.src?.naturalWidth||game.detail||game.requested||!window.Worker)return;
+  // Large artwork is already sharp. A 2x copy of it would exceed phone canvas limits.
+  if(!game?.src?.naturalWidth||game.detail||game.requested||!window.Worker||game.src.naturalWidth*game.src.naturalHeight>4e6)return;
   game.requested=true;
   const w=game.src.naturalWidth,h=game.src.naturalHeight;
   try{
@@ -814,7 +816,8 @@ async function openGame(d,fresh){
   ghost=false;$('#ghostBtn').setAttribute('aria-pressed','false');resize();resetLens();
   const artwork=SCENES[+d.scene]?.[2];
   if(artwork){
-    try{await artwork.decode()}catch{
+    if(!artwork.getAttribute('src')){$('#loadTxt').textContent='Yüksek çözünürlüklü resim indiriliyor…';artwork.src=artwork.dataset.src}
+    try{await artwork.decode()}catch{artwork.removeAttribute('src');
       $('#game').hidden=true;
       document.body.style.overflow='';
       alert('Görsel yüklenemedi. Sayfayı yenileyip tekrar dene.');

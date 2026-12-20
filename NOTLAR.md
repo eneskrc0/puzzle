@@ -21,7 +21,8 @@
 - Claude uygulaması içinde açılınca ilerleme Claude hesabına kaydediliyor
 - Hata düzeltildi. Dikey telefonda masa resmi yukarı hizalanıp tekrar ediyordu. En altta yapraklı tablo ve perde görünüyor, masanın ön kenarı da yukarıda kalıyordu
 - Büyütünce netlik. Yerleşmiş parçalar yakınlaştırınca hazır tahta görüntüsü yerine orijinal resimden tek tek kesiliyor. Serbest parçalar daha erken yüksek çözünürlüğe geçiyor
-- Netliğin asıl sınırı resim çözünürlüğü (1536 × 1024). Daha yüksek çözünürlüklü görseller eklenince büyük puzzle'larda yakınlaştırma çok daha net olur
+- Ege, Paris ve Mercan çizimleri Real-ESRGAN (realesr-general-x4v3) ile 4 kat büyütülüp 4608 × 3072 piksele indirildi. 2000 parçada bile %800 büyütmede net
+- Menüde küçük önizlemeler (_t.webp) yükleniyor, büyük resim sadece puzzle açılınca indiriliyor
 - Büyütme ve kaydırma sırasında hiç çizim yapılmıyor, sadece ekran kartı görüntüyü büyütüyor. Parmak kalkınca önce hızlı taslak, sonra net parçalar karelere bölünerek çiziliyor. Böylece ekran donmuyor
 - Görünen alanın çevresinde yüzde 15 pay bırakılıyor, kısa uzaklaştırma ya da kaydırmada boşluk görünmüyor
 
