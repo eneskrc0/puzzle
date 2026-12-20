@@ -22,6 +22,8 @@
 - Hata düzeltildi. Dikey telefonda masa resmi yukarı hizalanıp tekrar ediyordu. En altta yapraklı tablo ve perde görünüyor, masanın ön kenarı da yukarıda kalıyordu
 - Büyütünce netlik. Yerleşmiş parçalar yakınlaştırınca hazır tahta görüntüsü yerine orijinal resimden tek tek kesiliyor. Serbest parçalar daha erken yüksek çözünürlüğe geçiyor
 - Netliğin asıl sınırı resim çözünürlüğü (1536 × 1024). Daha yüksek çözünürlüklü görseller eklenince büyük puzzle'larda yakınlaştırma çok daha net olur
+- Büyütme ve kaydırma sırasında hiç çizim yapılmıyor, sadece ekran kartı görüntüyü büyütüyor. Parmak kalkınca önce hızlı taslak, sonra net parçalar karelere bölünerek çiziliyor. Böylece ekran donmuyor
+- Görünen alanın çevresinde yüzde 15 pay bırakılıyor, kısa uzaklaştırma ya da kaydırmada boşluk görünmüyor
 
 ## Yapılacaklar
 - [ ] Firebase projesini kurup firebase-config.js dosyasını doldurmak (adımlar README içinde)

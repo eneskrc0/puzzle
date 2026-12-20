@@ -444,11 +444,12 @@ function rasterizeView(){
   const m=magnification;
   const corners=[0,vh].flatMap(y=>[0,vw].map(x=>plane((x-offsetX)/m,(y-offsetY)/m)));
   const xs=corners.map(p=>p[0]),ys=corners.map(p=>p[1]);
-  cropX=Math.max(0,Math.min(...xs)-8/m);cropY=Math.max(0,Math.min(...ys)-8/m);
-  cropW=Math.max(1,Math.min(vw,Math.max(...xs)+8/m)-cropX);
-  cropH=Math.max(1,Math.min(vh,Math.max(...ys)+8/m)-cropY);
+  const mx=m>1?(Math.max(...xs)-Math.min(...xs))*.15:0,my=m>1?(Math.max(...ys)-Math.min(...ys))*.15:0;
+  cropX=Math.max(0,Math.min(...xs)-mx-8/m);cropY=Math.max(0,Math.min(...ys)-my-8/m);
+  cropW=Math.max(1,Math.min(vw,Math.max(...xs)+mx+8/m)-cropX);
+  cropH=Math.max(1,Math.min(vh,Math.max(...ys)+my+8/m)-cropY);
 
-  dpr=Math.min((devicePixelRatio||1)*m*1.35,4096/Math.max(cropW,cropH),Math.sqrt(6e6/(cropW*cropH)));
+  dpr=Math.min((devicePixelRatio||1)*m*1.35,4096/Math.max(cropW,cropH),Math.sqrt(7e6/(cropW*cropH)));
   const width=Math.round(cropW*dpr),height=Math.round(cropH*dpr);
   // Keep the backing pixels through CSS perspective, without a low-res intermediate surface.
   for(const c of [cv,fg]){
@@ -458,7 +459,7 @@ function rasterizeView(){
     if(c.height!==height)c.height=height;
   }
   fgBox=null;fctx.imageSmoothingEnabled=true;fctx.imageSmoothingQuality=m>1.25?'low':'high';
-  ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality=m>1.25?'low':'high';invalidate();
+  ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality=m>1.25?'low':'high';viewChanged=true;invalidate();
 }
 // Perspective projection about the near edge. Invert the same homography for every pointer.
 let slope=0,stretch=1,settling=null;
@@ -556,7 +557,7 @@ function drawStatic(ctx){const{W,H,C,order}=G;
   ctx.setTransform(1,0,0,1,0,0);ctx.clearRect(0,0,ctx.canvas.width,ctx.canvas.height);
   toWorld(ctx);ctx.save();tableClip(ctx);ctx.save();
   const rim=2.4/z;
-  ctx.shadowColor='#47372644';ctx.shadowBlur=10*dpr;ctx.shadowOffsetY=5*dpr;
+  ctx.shadowColor='#47372644';ctx.shadowBlur=Math.min(10*dpr,28);ctx.shadowOffsetY=Math.min(5*dpr,14);
   ctx.fillStyle='#a99882';ctx.fillRect(-rim,-rim,W+2*rim,H+2*rim+3/z);
   ctx.shadowColor='transparent';ctx.strokeStyle='#f8efdf';ctx.lineWidth=2/z;
   ctx.strokeRect(-rim*.75,-rim*.75,W+1.5*rim,H+1.5*rim);
@@ -567,17 +568,41 @@ function drawStatic(ctx){const{W,H,C,order}=G;
   if(ghost){ctx.globalAlpha=.3;imageRegion(ctx,0,0,W,H,0,0);ctx.globalAlpha=1}
   // When zoomed past the baked board's resolution, cut placed pieces from the original image so they stay sharp.
   const crisp=magnification>1.25&&(G.N<=100||z*magnification*(devicePixelRatio||1)>G.boardScale*1.15);
-  if(!crisp)ctx.drawImage(G.board,0,0,W,H);
-  else if(G.placed)for(let i=0;i<G.N;i++){
+  // First a quick pass from the baked board and atlas, then sharp pieces cut from the photo.
+  ctx.drawImage(G.board,0,0,W,H);
+  const jobs=[];
+  if(crisp&&G.placed)for(let i=0;i<G.N;i++){
     if(G.gid[i]>=0)continue;
-    const c=i%C,r=i/C|0,x=c*G.cell,y=r*G.cell;
-    if(x<B[0]||x>B[2]||y<B[1]||y>B[3])continue;
-    face(ctx,i,x,y);path(ctx,c,r,x,y);
-    ctx.strokeStyle='#36211759';ctx.lineWidth=.85/(z*magnification);ctx.stroke();
+    const x=i%C*G.cell,y=(i/C|0)*G.cell;
+    if(x>=B[0]&&x<=B[2]&&y>=B[1]&&y<=B[3])jobs.push(-1-i);
   }
   const now=performance.now();
-  for(const i of order)if(!moving(G.gid[i]))pieceOn(ctx,i,now);
+  const cell=G.cell,overBoard=i=>G.px[i]>-cell&&G.px[i]<W&&G.py[i]>-cell&&G.py[i]<H;
+  // Loose pieces lying on the board wait for the sharp pass, so sharp placed pieces never cover them.
+  for(const i of order)if(!moving(G.gid[i])){if(crisp&&G.placed&&overBoard(i))jobs.push(i);else if(pieceOn(ctx,i,now,true))jobs.push(i)}
   ctx.restore();
+  sharpen(ctx,jobs,++drawGen);
+}
+let drawGen=0,viewChanged=false;
+function sharpJob(ctx,j,now){
+  if(j<0){const i=-1-j,c=i%G.C,r=i/G.C|0,x=c*G.cell,y=r*G.cell;
+    face(ctx,i,x,y);path(ctx,c,r,x,y);ctx.strokeStyle='#36211759';ctx.lineWidth=.85/(z*magnification);ctx.stroke()}
+  else if(!moving(G.gid[j])&&G.gid[j]>=0)pieceOn(ctx,j,now,false);
+}
+// Few pieces are sharpened at once. Many are spread over frames, about 8 ms each, so the screen never freezes.
+function sharpen(ctx,jobs,gen){
+  if(!jobs.length)return;
+  const run=()=>{
+    if(gen!==drawGen||!G)return;
+    toWorld(ctx);ctx.save();tableClip(ctx);
+    const t=performance.now();
+    while(jobs.length&&performance.now()-t<8)sharpJob(ctx,jobs.shift(),t);
+    ctx.restore();
+    if(jobs.length)requestAnimationFrame(run);
+  };
+  const now=!viewChanged||jobs.length<=12;viewChanged=false;
+  if(now){toWorld(ctx);ctx.save();tableClip(ctx);const t=performance.now();for(const j of jobs)sharpJob(ctx,j,t);ctx.restore()}
+  else requestAnimationFrame(run);
 }
 function draw(){dirty=false;const{S,cell}=G;
   B[0]=(cropX-ox)/z-S;B[1]=(cropY-oy)/z-S;B[2]=(cropX+cropW-ox)/z+S;B[3]=(cropY+cropH-oy)/z+S;
@@ -596,7 +621,7 @@ function draw(){dirty=false;const{S,cell}=G;
   }
   if(settling)dirty=true;
 }
-function pieceOn(ctx,i,now){const{pad,S,C,atlas,px,py}=G,x=px[i],y=py[i];if(x<B[0]||y<B[1]||x>B[2]||y>B[3])return;const held=drag&&G.gid[i]===drag.g;
+function pieceOn(ctx,i,now,quick){const{pad,S,C,atlas,px,py}=G,x=px[i],y=py[i];if(x<B[0]||y<B[1]||x>B[2]||y>B[3])return false;const held=drag&&G.gid[i]===drag.g;
     const land=settling?.g===G.gid[i]?Math.max(0,1-(now-settling.time)/165):0;
     const lift=hearth.reduced.matches?(held?1:0):held?1-Math.pow(Math.max(0,1-(now-drag.since)/135),3):land*land;
     if((held&&lift<1)||land)dirty=true;
@@ -604,7 +629,9 @@ function pieceOn(ctx,i,now){const{pad,S,C,atlas,px,py}=G,x=px[i],y=py[i];if(x<B[
     const angle=restAngle(i)*(1-lift)+(held&&single?drag.lean*lift:0);
     const depth=Math.min(3.2,G.cell*z*.047,2.4/magnification);
     const midX=x+G.cell/2,midY=y+G.cell/2;
-    const big=G.N>100&&!held&&magnification<3;
+    const heavy=G.N>100&&!held,want=magnification>1.25&&z*magnification*(devicePixelRatio||1)>1.1;
+    // In the quick pass big puzzles draw from the atlas only; shadows and sharp faces follow in the sharp pass.
+    const defer=!!quick&&heavy&&(want||magnification>=3),big=heavy&&(magnification<3||defer);
     if(!big){
       ctx.save();
       const pivotX=held?drag.wx:midX,pivotY=held?drag.wy:midY;
@@ -624,7 +651,7 @@ function pieceOn(ctx,i,now){const{pad,S,C,atlas,px,py}=G,x=px[i],y=py[i];if(x<B[
         path(ctx,i%C,i/C|0,x,y+depth*.55/z);ctx.fillStyle='#d4ab76';ctx.fill();
       }
     }
-    const sharp=magnification>1.25&&z*magnification*(devicePixelRatio||1)>1.1;
+    const sharp=want&&!defer;
     if(!big||sharp)face(ctx,i,x,y);
     else ctx.drawImage(atlas,(i%C)*S,(i/C|0)*S,S,S,x-pad,y-pad,S,S);
     if(big&&sharp){path(ctx,i%C,i/C|0,x,y);ctx.lineWidth=.8/(z*magnification);ctx.strokeStyle="#ffefd6aa";ctx.stroke()}
@@ -635,6 +662,7 @@ function pieceOn(ctx,i,now){const{pad,S,C,atlas,px,py}=G,x=px[i],y=py[i];if(x<B[
       bevel.addColorStop(0,'#fff5beda');bevel.addColorStop(.5,'#ffe7ad33');bevel.addColorStop(1,'#40180794');
       ctx.strokeStyle=bevel;ctx.stroke();ctx.restore()
     }
+    return defer;
   }
 // Frames are requested only when something changed. An idle table costs nothing.
 let frameId=0;
@@ -663,13 +691,13 @@ let drag=null;
 // Camera gestures transform the room, table and pieces together in screen space.
 const camera=$('#camera'), fingers=new Map();
 let magnification=1,offsetX=0,offsetY=0,pinch=null,pan=null;
-let rasterT=0,lastRaster=0;
-// While fingers move, the CSS camera scales the last frame; redraw sharply at most every 180 ms and once at the end.
+let rasterPending=false,wheeling=0;
+// While fingers or the wheel move, only the GPU scales the last frame. The table is redrawn once when the gesture ends.
 function scheduleRaster(){
-  clearTimeout(rasterT);const now=performance.now();
-  if(!(pinch||pan)||now-lastRaster>180){lastRaster=now;rasterizeView()}
-  else rasterT=setTimeout(()=>{lastRaster=performance.now();rasterizeView()},120);
+  if(pinch||pan||wheeling){rasterPending=true;return}
+  rasterPending=false;rasterizeView();
 }
+function gestureEnded(){if(!pinch&&!pan&&!wheeling&&rasterPending)scheduleRaster()}
 function zoomLimit(){return G?.N>100?8:3}
 function setView(scale,x,y){
   magnification=Math.max(1,Math.min(zoomLimit(),scale));
@@ -695,7 +723,9 @@ for(const [name,step] of [['zoomOut',-1],['zoomReset',0],['zoomIn',1]]){
 }
 camera.addEventListener('wheel',e=>{
   e.preventDefault();
-  if(!drag&&!pinch&&!pan)zoomTo(magnification*Math.exp(-Math.sign(e.deltaY)*.12),e.clientX,e.clientY);
+  if(drag||pinch||pan)return;
+  clearTimeout(wheeling);wheeling=setTimeout(()=>{wheeling=0;gestureEnded()},170);
+  zoomTo(magnification*Math.exp(-Math.sign(e.deltaY)*.12),e.clientX,e.clientY);
 },{passive:false});
 camera.addEventListener('pointerdown',e=>{
   if(e.pointerType!=='touch'||!G||G.loading)return;
@@ -733,6 +763,7 @@ for(const type of ['pointerup','pointercancel','lostpointercapture']){
   camera.addEventListener(type,e=>{
     if(pan?.id===e.pointerId)pan=null;
     if(fingers.delete(e.pointerId)&&fingers.size<2)pinch=null;
+    gestureEnded();
   },true);
 }
 
