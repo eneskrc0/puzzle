@@ -148,7 +148,7 @@ h2{font-size:clamp(24px,5vw,32px);margin-bottom:6px}
 </style>
 <link rel="stylesheet" href="cabin.css">
 <div id="game" hidden>
-  <div id="camera"><div id="cabin"><canvas id="firelight" width="960" height="360" aria-hidden="true"></canvas></div><div id="wood"></div><div id="surface"><div id="planeLayer" style="position:absolute;inset:0;transform-origin:50% 100%"><canvas id="cv"></canvas></div></div></div>
+  <div id="camera"><div id="cabin"><canvas id="firelight" width="960" height="360" aria-hidden="true"></canvas></div><div id="wood"></div><div id="surface"></div><div id="planeLayer" style="position:absolute;inset:0;transform-origin:50% 100%"><canvas id="cv"></canvas></div></div>
   <div class="gbar gt">
     <button id="backBtn" aria-label="Kaydet ve menüye dön">← Menü</button>
     <div class="hud"><b id="hudPct">%0</b> <small id="hudTxt">0 parça yerinde</small><div class="pb"><i id="hudBar"></i></div></div>
@@ -388,20 +388,42 @@ function bake(i){
   face(b,i,c*cell,r*cell);
   path(b,c,r,c*cell,r*cell);b.lineWidth=.45;b.strokeStyle='#28180e42';b.stroke();
 }
+// Recover fine contrast once at native resolution. Limit luminance correction
+// around hard edges so bright outlines and color shifts stay out of the artwork.
+function detailSource(art){
+  const w=art.naturalWidth,h=art.naturalHeight;
+  const layer=document.createElement('canvas');layer.width=w;layer.height=h;
+  const pen=layer.getContext('2d',{willReadFrequently:true});
+  pen.drawImage(art,0,0);
+  try{
+    const img=pen.getImageData(0,0,w,h),data=img.data,luma=new Uint8Array(w*h);
+    for(let i=0,p=0;i<luma.length;i++,p+=4)
+      luma[i]=(54*data[p]+183*data[p+1]+19*data[p+2])>>8;
+    for(let y=1;y<h-1;y++)for(let x=1;x<w-1;x++){
+      const i=y*w+x,p=4*i;
+      const d=luma[i]-(luma[i-w]+luma[i+w]+luma[i-1]+luma[i+1])*.25;
+      if(Math.abs(d)<2)continue;
+      const gain=Math.max(-12,Math.min(12,d*.49));
+      data[p]+=gain;data[p+1]+=gain;data[p+2]+=gain;
+    }
+    pen.putImageData(img,0,0);
+    return layer;
+  }catch{return art}
+}
 function allocateTextures(art){
   const {C,R,W,H,S,scene}=G;
   if(art){
-    G.src=art;
+    G.src=detailSource(art);
     G.texScale=Math.min(art.naturalWidth/W,art.naturalHeight/H);
     G.texX=(art.naturalWidth-W*G.texScale)/2;G.texY=(art.naturalHeight-H*G.texScale)/2;
   }else{
-    G.texX=G.texY=0;G.texScale=2304/W;
-    G.src=document.createElement('canvas');G.src.width=2304;G.src.height=Math.ceil(H*G.texScale);
+    G.texX=G.texY=0;G.texScale=3840/W;
+    G.src=document.createElement('canvas');G.src.width=3840;G.src.height=Math.ceil(H*G.texScale);
     const pen=G.src.getContext('2d');pen.scale(G.texScale,G.texScale);paint(pen,scene,W,H);
   }
   G.board=document.createElement('canvas');
-  G.board.width=Math.ceil(W*G.texScale);G.board.height=Math.ceil(H*G.texScale);
-  G.bctx=G.board.getContext('2d');G.bctx.scale(G.texScale,G.texScale);
+  const boardScale=Math.min(G.texScale,2048/W);G.board.width=Math.ceil(W*boardScale);G.board.height=Math.ceil(H*boardScale);
+  G.bctx=G.board.getContext('2d');G.bctx.scale(boardScale,boardScale);
   if(G.N>100){
     G.atlas=document.createElement('canvas');G.atlas.width=C*S;G.atlas.height=R*S;
     G.actx=G.atlas.getContext('2d');
@@ -417,9 +439,12 @@ function rasterizeView(){
   cropX=Math.max(0,Math.min(...xs)-8/m);cropY=Math.max(0,Math.min(...ys)-8/m);
   cropW=Math.max(1,Math.min(vw,Math.max(...xs)+8/m)-cropX);
   cropH=Math.max(1,Math.min(vh,Math.max(...ys)+8/m)-cropY);
-  Object.assign(cv.style,{left:cropX+'px',top:cropY+'px',width:cropW+'px',height:cropH+'px'});
+
   dpr=Math.min((devicePixelRatio||1)*m*1.35,4096/Math.max(cropW,cropH),Math.sqrt(9500000/(cropW*cropH)));
   const width=Math.round(cropW*dpr),height=Math.round(cropH*dpr);
+  // Keep the backing pixels through CSS perspective, without a low-res intermediate surface.
+  Object.assign(cv.style,{left:cropX+'px',top:cropY+'px',width:width+'px',height:height+'px',
+    transformOrigin:'0 0',transform:'scale('+cropW/width+','+cropH/height+')'});
   if(cv.width!==width)cv.width=width;
   if(cv.height!==height)cv.height=height;
   ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality='high';dirty=true;
@@ -504,6 +529,13 @@ function draw(){dirty=false;const{W,H,pad,S,C,atlas,px,py,order}=G;
   ctx.setTransform(1,0,0,1,0,0);ctx.clearRect(0,0,cv.width,cv.height);
   ctx.setTransform(cv.width/cropW*z,0,0,cv.height/cropH*z,cv.width/cropW*(ox-cropX),cv.height/cropH*(oy-cropY));
   ctx.save();
+  // Clip in table coordinates, avoiding compositor flattening of the zoomed canvas.
+  const wide=vw>vh,top=$('#cabin').offsetHeight,corner=wide ? .15:.13;
+  ctx.beginPath();
+  for(const [u,v] of [[corner,top],[1-corner,top],[1,vh*(wide ? .64:.35)],[1,vh*(wide ? .893:.903)],[0,vh*(wide ? .893:.903)],[0,vh*(wide ? .64:.35)]]){
+    const [a,b]=plane(u*vw,v);ctx.lineTo((a-ox)/z,(b-oy)/z);
+  }
+  ctx.closePath();ctx.clip();ctx.save();
   const rim=2.4/z;
   ctx.shadowColor='#47372644';ctx.shadowBlur=10*dpr;ctx.shadowOffsetY=5*dpr;
   ctx.fillStyle='#a99882';ctx.fillRect(-rim,-rim,W+2*rim,H+2*rim+3/z);
@@ -514,8 +546,17 @@ function draw(){dirty=false;const{W,H,pad,S,C,atlas,px,py,order}=G;
   ctx.strokeStyle='#96826c80';ctx.lineWidth=3/z;ctx.strokeRect(0,0,W,H);
   ctx.globalAlpha=.115;imageRegion(ctx,0,0,W,H,0,0);ctx.restore();
   if(ghost){ctx.globalAlpha=.3;imageRegion(ctx,0,0,W,H,0,0);ctx.globalAlpha=1}
-  ctx.drawImage(G.board,0,0,W,H);
+  if(magnification<=1.25)ctx.drawImage(G.board,0,0,W,H);
   const x0=(cropX-ox)/z-S,y0=(cropY-oy)/z-S,x1=(cropX+cropW-ox)/z+S,y1=(cropY+cropH-oy)/z+S;
+  if(magnification>1.25&&G.placed){
+    for(let i=0;i<G.N;i++){
+      if(G.gid[i]>=0)continue;
+      const c=i%C,r=i/C|0,x=c*G.cell,y=r*G.cell;
+      if(x<x0||x>x1||y<y0||y>y1)continue;
+      face(ctx,i,x,y);path(ctx,c,r,x,y);
+      ctx.strokeStyle='#36211759';ctx.lineWidth=.85/(z*magnification);ctx.stroke();
+    }
+  }
   for(const i of order){const x=px[i],y=py[i];if(x<x0||y<y0||x>x1||y>y1)continue;const held=drag&&G.gid[i]===drag.g;
     const now=performance.now(),land=settling?.g===G.gid[i]?Math.max(0,1-(now-settling.time)/165):0;
     const lift=hearth.reduced.matches?(held?1:0):held?1-Math.pow(Math.max(0,1-(now-drag.since)/135),3):land*land;
@@ -549,12 +590,13 @@ function draw(){dirty=false;const{W,H,pad,S,C,atlas,px,py,order}=G;
     if(big&&magnification>1.25){path(ctx,i%C,i/C|0,x,y);ctx.lineWidth=.8/(z*magnification);ctx.strokeStyle="#ffefd6aa";ctx.stroke()}
     if(!big){
       path(ctx,i%C,i/C|0,x,y);
-      ctx.lineWidth=1.15/z;
+      ctx.lineWidth=1.15/(z*Math.sqrt(magnification));
       const bevel=ctx.createLinearGradient(x,y,x+.15*G.cell,y+G.cell);
       bevel.addColorStop(0,'#fff5beda');bevel.addColorStop(.5,'#ffe7ad33');bevel.addColorStop(1,'#40180794');
       ctx.strokeStyle=bevel;ctx.stroke();ctx.restore()
     }
   }
+  ctx.restore();
 }
 (function loop(){if(G&&dirty&&!G.loading)draw();requestAnimationFrame(loop)})();
 
