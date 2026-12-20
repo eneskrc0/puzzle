@@ -6,7 +6,7 @@ const hearth=(()=>{
   let audio,master,noise,active=false,enabled=true,timer,frame,last=0;
   try{enabled=localStorage.getItem('cabin-sound')!=='off'}catch{}
   function showState(){
-    const on=enabled&&audio?.state==='running';
+    const on=wanted()&&(playing||(usingFallback&&audio?.state==='running'));
     button.setAttribute('aria-pressed',!!on);
     button.setAttribute('aria-label',on?'Şömine ve parça seslerini kapat':'Şömine ve parça seslerini aç');
     button.querySelector('path:last-child').setAttribute('d',on?'M16 8q4 4 0 8M19 5q7 7 0 14':'M16 9l6 6m0-6-6 6');
@@ -36,7 +36,7 @@ const hearth=(()=>{
     if(!active||!enabled||document.hidden)return;
     const r=Math.random,burst=r()<.29,size=r()**3;
     for(let i=0;i<(burst?6:2);i++){
-      const delay=r()**2*.32,level=(.025+.13*size)*(.3+r());
+      const delay=r()**2*.32,level=(.14+.35*size)*(.3+r());
       voice(1700+4100*r(),level,.012+r()*.037,delay);
       voice(530+1450*r(),level*.77,.038+r()*.09,delay+.004);
     }
@@ -44,33 +44,76 @@ const hearth=(()=>{
       resonance(150+r()*95,.045,.096);
       voice(390+r()*354,.23,.18);
     }
-    timer=setTimeout(crackle,170+r()**2*1130);
+    timer=setTimeout(crackle,95+r()**2*490);
   }
-  function sync(){
+  const bed=new Audio('art/fire.mp3');
+  bed.loop=true;
+  bed.preload='auto';
+  bed.volume=.93;
+  let playing=false,attempt=0,usingFallback=false;
+  const wanted=()=>active&&enabled&&!document.hidden;
+  function feedback(text){
+    const note=document.querySelector('#toast');
+    note.textContent=text;note.hidden=false;
+    clearTimeout(feedback.timer);
+    feedback.timer=setTimeout(()=>{if(note.textContent===text)note.hidden=true},2300);
+  }
+  function effects(){
+    try{
+      if(!audio||audio.state==='closed'){
+        audio=new (window.AudioContext||window.webkitAudioContext)();
+        master=audio.createGain();master.gain.value=.8;master.connect(audio.destination);
+        noise=audio.createBuffer(1,audio.sampleRate*2,audio.sampleRate);
+        const data=noise.getChannelData(0);
+        for(let i=0;i<data.length;i++)data[i]=Math.random()*2-1;
+        audio.onstatechange=showState;
+      }
+      if(audio.state!=='running')audio.resume().catch(()=>{});
+    }catch{}
+  }
+  function sync(manual=false){
+    const id=++attempt;
     clearTimeout(timer);
-    if(active&&enabled&&!document.hidden){
-      try{
-        if(!audio){
-          audio=new (window.AudioContext||window.webkitAudioContext)();
-          master=audio.createGain();master.gain.value=.6;master.connect(audio.destination);
-          noise=audio.createBuffer(1,audio.sampleRate*6,audio.sampleRate);
-          const data=noise.getChannelData(0);
-          for(let i=0;i<data.length;i++)data[i]=Math.random()*2-1;
-          voice(225,.48,0,0,'lowpass');voice(590,.045);voice(3100,.012);
-          const sway=audio.createOscillator(),depth=audio.createGain();
-          sway.frequency.value=.31;depth.gain.value=.075;sway.connect(depth).connect(master.gain);sway.start();
-          audio.onstatechange=showState;
-        }
-        audio.resume().then(showState).catch(showState);crackle();
-      }catch{enabled=false}
-    }else if(audio)audio.suspend().catch(()=>{});
-    showState();
+    if(!wanted()){
+      playing=false;usingFallback=false;
+      bed.pause();
+      if(audio)audio.suspend().catch(()=>{});
+      showState();return;
+    }
+    // Start media directly in the tap handler, independently of Web Audio effects.
+    const result=bed.play();
+    effects();
+    Promise.resolve(result).then(()=>{
+      if(id!==attempt||!wanted())return;
+      playing=!bed.paused;usingFallback=false;
+      showState();
+      if(manual&&playing)feedback('Şömine sesi açık');
+    }).catch(()=>{
+      if(id!==attempt||!wanted())return;
+      playing=false;
+      if(audio?.state==='running'){
+        usingFallback=true;crackle();showState();
+      }else{
+        showState();feedback('Ses için hoparlöre dokun');
+      }
+    });
   }
+  bed.addEventListener('playing',()=>{
+    if(!wanted()){bed.pause();return}
+    playing=true;usingFallback=false;clearTimeout(timer);showState();
+  });
+  bed.addEventListener('pause',()=>{playing=false;showState()});
   button.onclick=()=>{
-    enabled=!(enabled&&audio?.state==='running');
+    enabled=button.getAttribute('aria-pressed')!=='true';
     try{localStorage.setItem('cabin-sound',enabled?'on':'off')}catch{}
-    sync();
+    sync(true);
+    if(!enabled)feedback('Ses kapalı');
   };
+  room.addEventListener('pointerdown',e=>{
+    if(button.contains(e.target)||!wanted())return;
+    if(bed.paused&&!usingFallback)sync();
+    else if(audio&&audio.state!=='running')effects();
+  },true);
   function sound(action){
     if(action==='pick')voice(990,.15,.085);
     if(action==='slide')voice(920+Math.random()*300,.023,.135);
