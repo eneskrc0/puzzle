@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Puzzle masası</title>
-<meta name="claude:search" content="Tarayıcıda oynanan bir yapboz oyunu. 30 parçadan 2000 parçaya kadar puzzle seçilir, parçalar yeşil bir masada sürüklenip birleştirilir. İlerleme hesaba otomatik kaydedilir ve kalınan yerden devam edilir. Jigsaw puzzle, yapboz.">
+<meta name="claude:search" content="Tarayıcıda oynanan bir yapboz oyunu. 30 parçadan 2000 parçaya kadar puzzle seçilir, parçalar ahşap bir masada sürüklenip birleştirilir. İlerleme hesaba otomatik kaydedilir ve kalınan yerden devam edilir. Jigsaw puzzle, yapboz.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600&family=Nunito:wght@400;600;800&display=swap" rel="stylesheet">
@@ -39,7 +39,7 @@ button:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
 <header class="top" id="menuTop">
   <div>
     <h1>Puzzle masası</h1>
-    <p>30, 35 veya 40 parçayla başla, istersen 2000 parçaya kadar çık. Parçaları sürükle, uyanlar kendiliğinden yapışır. Nerede bıraktıysan oradan devam edersin.</p>
+    <p>Şöminenin başında bir yapboz seç. 30 parçayla başla, istersen 2000 parçaya kadar çık. Parçaları sürükle, uyanlar kendiliğinden yapışır. Nerede bıraktıysan oradan devam edersin.</p>
     <div class="acctRow"><div class="acct"><span class="dot" id="acctDot"></span><span id="acctTxt">Hesap kontrol ediliyor…</span></div><button id="acctBtn" class="lo" hidden></button></div>
   </div>
   <div class="hero"><img id="heroImg" alt=""></div>
@@ -146,11 +146,13 @@ h2{font-size:clamp(24px,5vw,32px);margin-bottom:6px}
 .lpb i{display:block;height:100%;width:0;background:var(--acc)}
 .toast{position:absolute;left:50%;top:calc(env(safe-area-inset-top) + 74px);transform:translateX(-50%);background:#0b2a22;color:#fff;padding:10px 16px;border-radius:12px;font-size:14px;z-index:4;box-shadow:0 8px 24px rgba(0,0,0,.3)}
 </style>
+<link rel="stylesheet" href="cabin.css">
 <div id="game" hidden>
-  <canvas id="cv"></canvas>
+  <div id="cabin"><canvas id="firelight" width="400" height="240" aria-hidden="true"></canvas></div><div id="wood"></div><canvas id="cv"></canvas>
   <div class="gbar gt">
     <button id="backBtn" aria-label="Kaydet ve menüye dön">← Menü</button>
     <div class="hud"><b id="hudPct">%0</b> <small id="hudTxt">0 parça yerinde</small><div class="pb"><i id="hudBar"></i></div></div>
+    <button id="soundBtn" aria-label="Şömine sesi" aria-pressed="false"><svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path d="M3 9h4l6-5v16l-6-5H3Z"/><path d="M16 8q4 4 0 8M19 5q7 7 0 14"/></svg></button>
     <div class="hud" style="flex:0 0 auto;text-align:end"><b id="hudTime">0 sn</b><small id="saveTxt">Kaydedildi</small></div>
   </div>
   <div class="gbar gb">
@@ -165,7 +167,9 @@ h2{font-size:clamp(24px,5vw,32px);margin-bottom:6px}
   <div class="ov" id="winOv" hidden><div><h3>Tamamlandı!</h3><p id="winTxt"></p><button class="acc go" id="winBtn">Menüye dön</button></div></div>
 </div>
 
+
 <script src="firebase-config.js"></script>
+<script src="hearth.js"></script>
 <script>
 {
 const $=s=>document.querySelector(s);
@@ -360,7 +364,7 @@ function path(x,c,r,X,Y){const s=G.cell;x.beginPath();x.moveTo(X,Y);
   const e=(si,a,b,cc,d)=>{const g=sgn(c,r,si);edge(x,a,b,cc,d,g,g?scl(c,r,si):1)};
   e(0,X,Y,X+s,Y);e(1,X+s,Y,X+s,Y+s);e(2,X+s,Y+s,X,Y+s);e(3,X,Y+s,X,Y);x.closePath()}
 function drawPiece(i){const{C,cell,pad,S,actx:a,src}=G,c=i%C,r=i/C|0,ax=c*S,ay=r*S,X=ax+pad,Y=ay+pad;
-  path(a,c,r,X+1,Y+1.8);a.fillStyle='rgba(0,0,0,.45)';a.fill();
+  a.save();path(a,c,r,X,Y+1.9);a.fillStyle='#af8655';a.shadowColor='#160700c4';a.shadowBlur=3;a.shadowOffsetY=2;a.fill();a.restore();
   a.save();path(a,c,r,X,Y);a.clip();a.drawImage(src,c*cell,r*cell,S,S,ax,ay,S,S);a.restore();
   path(a,c,r,X,Y);a.lineWidth=1;a.strokeStyle='rgba(255,255,255,.3)';a.stroke()}
 function bake(i){const{C,cell,pad,S,bctx:b,src}=G,c=i%C,r=i/C|0;
@@ -368,23 +372,45 @@ function bake(i){const{C,cell,pad,S,bctx:b,src}=G,c=i%C,r=i/C|0;
   path(b,c,r,c*cell+pad,r*cell+pad);b.lineWidth=.8;b.strokeStyle='rgba(0,0,0,.14)';b.stroke()}
 
 function resize(){dpr=Math.min(2,devicePixelRatio||1);vw=innerWidth;vh=innerHeight;cv.width=vw*dpr|0;cv.height=vh*dpr|0;dirty=true}
-addEventListener('resize',resize);
+addEventListener('resize',()=>{resize();if(G&&!G.loading)fitAll()});
 function draw(){dirty=false;const{W,H,pad,S,C,atlas,px,py,order}=G;
-  ctx.setTransform(1,0,0,1,0,0);ctx.fillStyle='#123a2f';ctx.fillRect(0,0,cv.width,cv.height);
+  ctx.setTransform(1,0,0,1,0,0);ctx.clearRect(0,0,cv.width,cv.height);
   ctx.setTransform(dpr*z,0,0,dpr*z,dpr*ox,dpr*oy);
-  ctx.fillStyle='rgba(0,0,0,.25)';ctx.fillRect(0,0,W,H);ctx.strokeStyle='rgba(255,255,255,.35)';ctx.lineWidth=2/z;ctx.strokeRect(0,0,W,H);
+  ctx.save();
+  const rim=6/z;
+  ctx.shadowColor='#120701cc';ctx.shadowBlur=10*dpr;ctx.shadowOffsetY=5*dpr;
+  ctx.fillStyle='#492811';ctx.fillRect(-rim,-rim,W+2*rim,H+2*rim);
+  ctx.shadowColor='transparent';ctx.strokeStyle='#d19b5a';ctx.lineWidth=1/z;
+  ctx.strokeRect(-rim*.75,-rim*.75,W+1.5*rim,H+1.5*rim);
+  ctx.fillStyle='#34241c';ctx.fillRect(0,0,W,H);
+  ctx.globalAlpha=.09;ctx.drawImage(G.src,pad,pad,W,H,0,0,W,H);ctx.restore();
   if(ghost){ctx.globalAlpha=.3;ctx.drawImage(G.src,pad,pad,W,H,0,0,W,H);ctx.globalAlpha=1}
   ctx.drawImage(G.board,-pad,-pad);
   const x0=-ox/z-S,y0=-oy/z-S,x1=(vw-ox)/z,y1=(vh-oy)/z;
-  for(const i of order){const x=px[i],y=py[i];if(x<x0||y<y0||x>x1||y>y1)continue;ctx.drawImage(atlas,(i%C)*S,(i/C|0)*S,S,S,x-pad,y-pad,S,S)}}
+  for(const i of order){const x=px[i],y=py[i];if(x<x0||y<y0||x>x1||y>y1)continue;const held=drag&&G.gid[i]===drag.g;
+    if(held){
+      ctx.save();
+      const a=hearth.reduced.matches?1:Math.min(1,(performance.now()-drag.since)/105);
+      if(a<1)dirty=true;
+      ctx.translate(drag.wx,drag.wy-5*a/z);
+      ctx.scale(1+.045*a,1+.045*a);
+      ctx.translate(-drag.wx,-drag.wy);
+      ctx.shadowColor='#160902bc';ctx.shadowOffsetY=10*dpr*a;ctx.shadowBlur=9*dpr*a;
+    }
+    ctx.drawImage(atlas,(i%C)*S,(i/C|0)*S,S,S,x-pad,y-pad,S,S);
+    if(held)ctx.restore()}}
 (function loop(){if(G&&dirty&&!G.loading)draw();requestAnimationFrame(loop)})();
 
 const clampZ=v=>Math.min(5,Math.max(minZ,v));
-function fitRect(x0,y0,x1,y1){const top=70,bot=80,aw=vw-24,ah=vh-top-bot;z=Math.min(aw/(x1-x0),ah/(y1-y0));minZ=Math.min(z*.6,.05+z*.5);ox=(vw-(x1-x0)*z)/2-x0*z;oy=top+(ah-(y1-y0)*z)/2-y0*z;dirty=true}
-function fitAll(){const{px,py,order,W,H,cell}=G;let a=0,b=0,c=W,d=H;for(const i of order){a=Math.min(a,px[i]);b=Math.min(b,py[i]);c=Math.max(c,px[i]+cell);d=Math.max(d,py[i]+cell)}fitRect(a-cell,b-cell,c+cell,d+cell)}
+function fitRect(x0,y0,x1,y1){const top=$('#cabin').offsetHeight+4,bot=$('.gb').offsetHeight+4,aw=vw-12,ah=Math.max(80,vh-top-bot);z=Math.min(aw/(x1-x0),ah/(y1-y0));minZ=Math.min(z*.6,.05+z*.5);ox=(vw-(x1-x0)*z)/2-x0*z;oy=top+(ah-(y1-y0)*z)/2-y0*z;dirty=true}
+function fitAll(){const{px,py,order,W,H,cell}=G;let a=0,b=0,c=W,d=H;for(const i of order){a=Math.min(a,px[i]);b=Math.min(b,py[i]);c=Math.max(c,px[i]+cell);d=Math.max(d,py[i]+cell)}const m=cell*.43;fitRect(a-m,b-m,c+m,d+m)}
 function zoomAt(f,sx,sy){const wx=(sx-ox)/z,wy=(sy-oy)/z;z=clampZ(z*f);ox=sx-wx*z;oy=sy-wy*z;dirty=true}
 
-function hit(wx,wy){const{px,py,cell,order}=G,m=cell*.12;for(let k=order.length-1;k>=0;k--){const i=order[k];if(wx>=px[i]-m&&wx<px[i]+cell+m&&wy>=py[i]-m&&wy<py[i]+cell+m)return i}return -1}
+function hit(wx,wy){const{px,py,cell,order}=G,m=cell*.32;let near=-1;for(let k=order.length-1;k>=0;k--){const i=order[k];if(wx>=px[i]-m&&wx<px[i]+cell+m&&wy>=py[i]-m&&wy<py[i]+cell+m){
+    ctx.save();ctx.resetTransform();path(ctx,i%G.C,i/G.C|0,px[i],py[i]);const inside=ctx.isPointInPath(wx,wy);ctx.restore();
+    if(inside)return i;
+    if(near<0&&Math.abs(wx-px[i]-cell/2)<cell*.56&&Math.abs(wy-py[i]-cell/2)<cell*.56)near=i;
+  }}return near}
 function toTop(g){const m=G.groups.get(g);if(!m)return;G.order=G.order.filter(i=>G.gid[i]!==g);for(const i of m)G.order.push(i)}
 function lock(g){const m=G.groups.get(g);for(const p of m){G.gid[p]=-1;bake(p)}G.groups.delete(g);G.order=G.order.filter(i=>G.gid[i]>=0);G.placed+=m.length;hud();if(G.placed>=G.N)win()}
 function snap(g){const{px,py,gid,groups,cell,C,R}=G,t=cell*.3;let again=true,n=0;
@@ -394,20 +420,27 @@ function snap(g){const{px,py,gid,groups,cell,C,R}=G,t=cell*.3;let again=true,n=0
       const q=rr*C+cc,h=gid[q];if(h===g||h<0)continue;const ddx=px[q]-(px[p]+dc*cell),ddy=py[q]-(py[p]+dr*cell);
       if(Math.abs(ddx)<t&&Math.abs(ddy)<t){for(const m of mem){px[m]+=ddx;py[m]+=ddy}const hm=groups.get(h);for(const m of mem){gid[m]=h;hm.push(m)}groups.delete(g);g=h;again=true;pulse();break outer}}}}
   toTop(g)}
-function pulse(){try{navigator.vibrate&&navigator.vibrate(12)}catch(e){}}
+function pulse(){hearth.sound('snap');try{navigator.vibrate&&navigator.vibrate(12)}catch(e){}}
 
 const pts=new Map();let drag=null,pan=null,pinch=null;
 const W2=(sx,sy)=>[(sx-ox)/z,(sy-oy)/z];
 cv.addEventListener('pointerdown',e=>{if(!G||G.loading)return;try{cv.setPointerCapture(e.pointerId)}catch(_){}pts.set(e.pointerId,[e.clientX,e.clientY]);
-  if(pts.size===1){const[wx,wy]=W2(e.clientX,e.clientY),i=G.done?-1:hit(wx,wy);if(i>=0){const g=G.gid[i];toTop(g);drag={g,wx,wy,id:e.pointerId,moved:false};dirty=true}else pan={x:e.clientX,y:e.clientY}}
+  if(pts.size===1){const[wx,wy]=W2(e.clientX,e.clientY),i=G.done?-1:hit(wx,wy);if(i>=0){const g=G.gid[i];toTop(g);hearth.sound('pick');drag={g,wx,wy,id:e.pointerId,moved:false,since:performance.now(),slide:0};dirty=true}else pan={x:e.clientX,y:e.clientY}}
   else if(pts.size===2){drop();pan=null;const[a,b]=[...pts.values()];pinch={d:Math.hypot(a[0]-b[0],a[1]-b[1])||1,z0:z,w:W2((a[0]+b[0])/2,(a[1]+b[1])/2)}}});
 cv.addEventListener('pointermove',e=>{if(!pts.has(e.pointerId))return;pts.set(e.pointerId,[e.clientX,e.clientY]);
   if(pinch&&pts.size>=2){const[a,b]=[...pts.values()];z=clampZ(pinch.z0*Math.hypot(a[0]-b[0],a[1]-b[1])/pinch.d);ox=(a[0]+b[0])/2-pinch.w[0]*z;oy=(a[1]+b[1])/2-pinch.w[1]*z;dirty=true}
-  else if(drag&&e.pointerId===drag.id){const[wx,wy]=W2(e.clientX,e.clientY),dx=wx-drag.wx,dy=wy-drag.wy;drag.wx=wx;drag.wy=wy;for(const p of G.groups.get(drag.g)){G.px[p]+=dx;G.py[p]+=dy}drag.moved=true;dirty=true}
+  else if(drag&&e.pointerId===drag.id){const[wx,wy]=W2(e.clientX,e.clientY),dx=wx-drag.wx,dy=wy-drag.wy;if(performance.now()-drag.slide>90&&Math.hypot(dx,dy)*z>2){hearth.sound('slide');drag.slide=performance.now()}
+  drag.wx=wx;drag.wy=wy;for(const p of G.groups.get(drag.g)){G.px[p]+=dx;G.py[p]+=dy}drag.moved=true;dirty=true}
   else if(pan){ox+=e.clientX-pan.x;oy+=e.clientY-pan.y;pan.x=e.clientX;pan.y=e.clientY;dirty=true}});
 const up=e=>{if(!pts.delete(e.pointerId))return;if(drag&&e.pointerId===drag.id)drop();if(pts.size<2)pinch=null;if(pts.size===1){const[p]=[...pts.values()];pan={x:p[0],y:p[1]}}else if(!pts.size)pan=null};
 cv.addEventListener('pointerup',up);cv.addEventListener('pointercancel',up);
-function drop(){const d=drag;drag=null;if(!d||!G)return;if(d.moved){snap(d.g);changed()}dirty=true}
+function drop(){const d=drag;drag=null;if(!d||!G)return;if(d.moved){
+    const prev=G.groups.size;
+    const dx=(Math.min(vw-8,Math.max(8,d.wx*z+ox))-ox)/z-d.wx;
+    const dy=(Math.min(vh-$('.gb').offsetHeight-8,Math.max($('#cabin').offsetHeight+8,d.wy*z+oy))-oy)/z-d.wy;
+    for(const p of G.groups.get(d.g)){G.px[p]+=dx;G.py[p]+=dy}
+    snap(d.g);if(prev===G.groups.size)hearth.sound('drop');changed()
+  }dirty=true}
 cv.addEventListener('wheel',e=>{if(!G)return;e.preventDefault();zoomAt(Math.exp(-e.deltaY*.0015),e.clientX,e.clientY)},{passive:false});
 
 function hud(){const p=G.placed/G.N;$('#hudPct').textContent='%'+Math.floor(p*100);$('#hudTxt').textContent=`${G.placed} / ${G.N} parça yerinde`;$('#hudBar').style.width=(p*100)+'%';$('#hudTime').textContent=fmtT(G.elapsed)}
@@ -448,7 +481,17 @@ async function openGame(d,fresh){
   G.atlas=document.createElement('canvas');G.atlas.width=C*S;G.atlas.height=R*S;G.actx=G.atlas.getContext('2d');
   G.board=document.createElement('canvas');G.board.width=W+2*pad;G.board.height=H+2*pad;G.bctx=G.board.getContext('2d');
   G.px=new Float32Array(N);G.py=new Float32Array(N);G.gid=new Int32Array(N);
-  if(fresh||!d.pos){const sr=rng(G.seed^0x5bd1e995);for(let i=0;i<N;i++){let x,y;do{x=-W*.8+sr()*W*2.6;y=-H*.8+sr()*H*2.6}while(x>-cell*1.3&&x<W+cell*.3&&y>-cell*1.3&&y<H+cell*.3);G.px[i]=x;G.py[i]=y;G.gid[i]=i}}
+  if((fresh||!d.pos)&&N<=40){
+    const sr=rng(G.seed), ids=Array.from({length:N},(_,i)=>i);
+    for(let j=N-1;j>0;j--){const k=Math.floor(sr()*(j+1));[ids[j],ids[k]]=[ids[k],ids[j]]}
+    const wide=vw>vh,per=wide?5:C,step=1.65*cell;
+    ids.forEach((i,j)=>{
+      const k=j>>1,along=((k%per)-(per-1)/2)*step,depth=(Math.floor(k/per)+.5)*step+.25*cell;
+      G.px[i]=(wide?((j%2)?W+depth:-depth):W/2+along)-cell/2;
+      G.py[i]=(wide?H/2+along:((j%2)?H+depth:-depth))-cell/2;
+      G.gid[i]=i;
+    });
+  }else if(fresh||!d.pos){const sr=rng(G.seed^0x5bd1e995);for(let i=0;i<N;i++){let x,y;do{x=-W*.8+sr()*W*2.6;y=-H*.8+sr()*H*2.6}while(x>-cell*1.3&&x<W+cell*.3&&y>-cell*1.3&&y<H+cell*.3);G.px[i]=x;G.py[i]=y;G.gid[i]=i}}
   else{const p=String(d.pos).split(',').map(Number),g=String(d.g).split(',').map(Number);for(let i=0;i<N;i++){G.px[i]=p[2*i]||0;G.py[i]=p[2*i+1]||0;G.gid[i]=Number.isFinite(g[i])?g[i]:i}}
   G.groups=new Map();for(let i=0;i<N;i++){const g=G.gid[i];if(g<0)continue;if(!G.groups.has(g))G.groups.set(g,[]);G.groups.get(g).push(i)}
   if(fresh){const sr=rng(G.seed^0x27d4eb2f),o=[...G.groups.keys()];for(let i=o.length-1;i>0;i--){const j=sr()*(i+1)|0;[o[i],o[j]]=[o[j],o[i]]}G.order=o.flatMap(g=>G.groups.get(g))}
@@ -488,7 +531,7 @@ function view(){
   $('#authSec').hidden=!showAuth;$('#savedSec').hidden=showAuth;$('#newSec').hidden=showAuth;
   $('#acctDot').classList.toggle('on',!!store.user);const btn=$('#acctBtn');
   if(store.user){$('#acctTxt').textContent='Merhaba '+(store.user.displayName||store.user.email||'oyuncu')+', ilerlemen hesabına kaydediliyor';btn.textContent='Çıkış yap';btn.hidden=false}
-  else if(noAuth){$('#acctTxt').textContent='Giriş sistemi henüz kurulmadı, ilerleme bu tarayıcıda saklanır';btn.hidden=true}
+  else if(noAuth){$('#acctTxt').textContent='İlerlemen bu tarayıcıda saklanır';btn.hidden=true}
   else if(guest){$('#acctTxt').textContent='Misafir olarak oynuyorsun, ilerleme sadece bu tarayıcıda';btn.textContent='Giriş yap / Kayıt ol';btn.hidden=false}
   else{$('#acctTxt').textContent='Oynamak için giriş yap ya da kayıt ol';btn.hidden=true}
 }
@@ -528,3 +571,4 @@ init();
 </script>
 </body>
 </html>
+
