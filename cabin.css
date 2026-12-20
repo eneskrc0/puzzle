@@ -22,7 +22,7 @@ main{border-radius:0}
 .sizes{padding-top:18px;border-top:1px solid var(--line);margin-top:24px}
 .sizes button{border-radius:24px;min-width:60px;border-width:1px}
 .go{border-radius:30px;font-size:15px;min-height:48px}
-#game{background:#e8dcc9 url(art/salon.webp) center/100% 100% no-repeat;overflow:hidden;--edge:19.7%;--front:89.3%;--corner:15%}
+#camera{position:absolute;inset:0;transform-origin:0 0;touch-action:none;background:#e8dcc9 url(art/salon.webp) center/100% 100% no-repeat}#game{overflow:hidden;--edge:19.7%;--front:89.3%;--corner:15%}
 #cabin{position:absolute;top:0;width:100%;height:var(--edge);overflow:hidden}
 #firelight{position:absolute;width:42%;height:59%;left:29%;top:18%;mix-blend-mode:screen;opacity:.64;clip-path:inset(12% 20% 15%)}
 #wood{position:absolute;top:var(--edge);height:34%;width:60%;left:20%;background:radial-gradient(ellipse 48% 90% at 50% 0%,#fff9de66,transparent);opacity:var(--glow,.5)}
@@ -45,7 +45,7 @@ main{border-radius:0}
 .ov{background:#f5ecdbba;color:var(--ink);backdrop-filter:blur(9px)}
 .ov p{color:#554d40}.lpb{background:#bdb4a4}
 @media(max-aspect-ratio:1/1){
- #game{background-image:url(art/portrait.webp);--edge:17.45%;--front:90.3%;--corner:13%}
+ #camera{background-image:url(art/portrait.webp)}#game{--edge:17.45%;--front:90.3%;--corner:13%}
  #surface{clip-path:polygon(13% var(--edge),87% var(--edge),100% 30%,100% var(--front),0 var(--front),0 30%)}
  #firelight{width:56%;height:46%;top:32%;left:22%}
  .scenes{grid-template-columns:repeat(3,1fr)}
@@ -65,3 +65,13 @@ main{border-radius:0}
  .gb{bottom:3px;padding:1px 3px}.gbar button{min-height:34px;font-size:11px;padding:0 8px}#soundBtn{width:34px;height:34px}
 }
 #collectBtn{background:var(--acc);color:var(--accInk)}#game{overscroll-behavior:none}
+.zoomTools{display:flex;align-items:center;margin-left:5px;border-left:1px solid #d8cfc0;padding-left:4px}
+.gb .zoomTools button{padding:0;width:39px;font-size:21px;touch-action:manipulation}
+.zoomTools button:disabled{opacity:.34;cursor:default}
+#zoomReset{font-size:12px;width:47px;font-variant-numeric:tabular-nums}
+@media(max-width:430px){
+ .gb{gap:0;padding:3px}.gb button{padding:0 7px;font-size:11px}
+ .gb .zoomTools button{width:34px}.zoomTools{margin-left:3px;padding-left:1px}
+ #zoomReset{width:39px;font-size:11px}
+}
+@media(max-width:355px){.gb button{padding:0 4px}.gb .zoomTools button{width:29px}}

@@ -148,7 +148,7 @@ h2{font-size:clamp(24px,5vw,32px);margin-bottom:6px}
 </style>
 <link rel="stylesheet" href="cabin.css">
 <div id="game" hidden>
-  <div id="cabin"><canvas id="firelight" width="400" height="240" aria-hidden="true"></canvas></div><div id="wood"></div><div id="surface"><canvas id="cv"></canvas></div>
+  <div id="camera"><div id="cabin"><canvas id="firelight" width="400" height="240" aria-hidden="true"></canvas></div><div id="wood"></div><div id="surface"><canvas id="cv"></canvas></div></div>
   <div class="gbar gt">
     <button id="backBtn" aria-label="Kaydet ve menüye dön">← Menü</button>
     <div class="hud"><b id="hudPct">%0</b> <small id="hudTxt">0 parça yerinde</small><div class="pb"><i id="hudBar"></i></div></div>
@@ -159,6 +159,11 @@ h2{font-size:clamp(24px,5vw,32px);margin-bottom:6px}
     <button id="ghostBtn" aria-pressed="false">Önizleme</button>
     <button id="edgeBtn">Kenarları ayır</button>
     <button id="collectBtn" title="Serbest parçaları tahtanın çevresine diz">Topla</button>
+    <div class="zoomTools" role="group" aria-label="Masa yakınlığı">
+      <button id="zoomOut" aria-label="Uzaklaştır" disabled>−</button>
+      <button id="zoomReset" title="Masanın tamamını göster" aria-label="Yakınlığı sıfırla">%100</button>
+      <button id="zoomIn" aria-label="Yakınlaştır">+</button>
+    </div>
   </div>
   <div class="toast" id="toast" hidden></div>
   <div class="ov" id="loadOv"><div><h3>Hazırlanıyor</h3><p id="loadTxt">Parçalar kesiliyor…</p><div class="lpb"><i id="loadBar"></i></div></div></div>
@@ -438,7 +443,7 @@ addEventListener('resize',()=>{
   const wide=vw>vh;
   if(vw===innerWidth&&vh===innerHeight)return;
   if(drag)drop();
-  resize();
+  resize();resetLens();
   if(G&&!G.loading){
     fitBoard();
     if(wide!==(vw>vh))arrange(false,true);
@@ -520,18 +525,70 @@ function snap(g){const{px,py,gid,groups,cell,C,R}=G,t=cell*.3;let again=true,n=0
 function pulse(){hearth.sound('snap');try{navigator.vibrate&&navigator.vibrate(12)}catch(e){}}
 
 let drag=null;
-const W2=(sx,sy)=>{const [x,y]=plane(sx,sy);return [(x-ox)/z,(y-oy)/z]};
+// Move the camera only on explicit zoom. Keep game coordinates in table space.
+const camera=$('#camera'), fingers=new Map();
+let magnification=1,offsetX=0,offsetY=0,pinch=null;
+function zoomTo(value,x=vw/2,y=vh*.535){
+  const next=Math.max(1,Math.min(3,value));
+  const ratio=next/magnification;
+  const bound=(v,size)=>Math.max(size*(1-next),Math.min(0,v));
+  offsetX=bound(x-(x-offsetX)*ratio,vw);
+  offsetY=bound(y-(y-offsetY)*ratio,vh);
+  magnification=next;
+  camera.style.transform='translate('+offsetX+'px,'+offsetY+'px) scale('+next+')';
+  $('#zoomReset').textContent='%'+Math.round(next*100);
+  $('#zoomOut').disabled=next<=1;
+  $('#zoomIn').disabled=next>=3;
+}
+function resetLens(){fingers.clear();pinch=null;zoomTo(1)}
+for(const [name,step] of [['zoomOut',-1],['zoomReset',0],['zoomIn',1]]){
+  $('#'+name).onclick=()=>{
+    if(!drag&&!pinch)zoomTo(step?magnification+.25*step:1);
+  };
+}
+camera.addEventListener('wheel',e=>{
+  e.preventDefault();
+  if(!drag&&!pinch)zoomTo(magnification*Math.exp(-Math.sign(e.deltaY)*.12),e.clientX,e.clientY);
+},{passive:false});
+camera.addEventListener('pointerdown',e=>{
+  if(e.pointerType!=='touch'||!G||G.loading)return;
+  fingers.set(e.pointerId,[e.clientX,e.clientY]);
+  if(fingers.size!==2)return;
+  if(drag){
+    const dx=drag.startX-drag.wx,dy=drag.startY-drag.wy;
+    for(const i of G.groups.get(drag.g)){G.px[i]+=dx;G.py[i]+=dy}
+    drag=null;dirty=true;
+  }
+  const [a,b]=fingers.values();
+  pinch={distance:Math.max(1,Math.hypot(a[0]-b[0],a[1]-b[1])),scale:magnification,x:(a[0]+b[0])/2,y:(a[1]+b[1])/2};
+},true);
+camera.addEventListener('pointermove',e=>{
+  if(!fingers.has(e.pointerId))return;
+  fingers.set(e.pointerId,[e.clientX,e.clientY]);
+  if(!pinch||fingers.size!==2)return;
+  const [a,b]=fingers.values(),distance=Math.hypot(a[0]-b[0],a[1]-b[1]);
+  if(!pinch.started&&Math.abs(distance-pinch.distance)<6)return;
+  pinch.started=true;
+  zoomTo(pinch.scale*distance/pinch.distance,pinch.x,pinch.y);
+},true);
+for(const type of ['pointerup','pointercancel','lostpointercapture']){
+  camera.addEventListener(type,e=>{
+    if(fingers.delete(e.pointerId)&&fingers.size<2)pinch=null;
+  },true);
+}
+
+const W2=(sx,sy)=>{const [x,y]=plane((sx-offsetX)/magnification,(sy-offsetY)/magnification);return [(x-ox)/z,(y-oy)/z]};
 function restAngle(i){
   return G.N<=40&&G.gid[i]>=0&&G.groups.get(G.gid[i])?.length===1 ? .155*Math.sin(i*32.42+G.seed%1000):0;
 }
 cv.addEventListener('pointerdown',e=>{
-  if(!G||G.loading||G.done||drag||e.button!==0)return;
+  if(!G||G.loading||G.done||drag||pinch||e.button!==0)return;
   const [wx,wy]=W2(e.clientX,e.clientY),i=hit(wx,wy);
   if(i<0)return;
   e.preventDefault();
   try{cv.setPointerCapture(e.pointerId)}catch{}
   const g=G.gid[i];settling=null;toTop(g);hearth.sound('pick');
-  drag={g,wx,wy,id:e.pointerId,moved:false,since:performance.now(),slide:0,lean:0};dirty=true;
+  drag={g,wx,wy,startX:wx,startY:wy,id:e.pointerId,moved:false,since:performance.now(),slide:0,lean:0};dirty=true;
 });
 cv.addEventListener('pointermove',e=>{
   if(!drag||e.pointerId!==drag.id)return;
@@ -564,7 +621,7 @@ setInterval(()=>{if(G&&!G.loading&&!G.done&&!document.hidden){G.elapsed++;$('#hu
 
 async function openGame(d,fresh){
   $('#game').hidden=false;document.body.style.overflow='hidden';$('#winOv').hidden=true;$('#loadOv').hidden=false;$('#loadBar').style.width='0';$('#loadTxt').textContent='Resim hazırlanıyor…';
-  ghost=false;$('#ghostBtn').setAttribute('aria-pressed','false');resize();
+  ghost=false;$('#ghostBtn').setAttribute('aria-pressed','false');resize();resetLens();
   const artwork=SCENES[+d.scene]?.[2];
   if(artwork){
     try{await artwork.decode()}catch{
