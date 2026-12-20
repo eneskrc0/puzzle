@@ -120,30 +120,59 @@ const hearth=(()=>{
     if(action==='drop'){resonance(168,.14,.09);voice(530,.26,.11)};
     if(action==='snap'){resonance(288,.12,.074);voice(2040,.24,.046);voice(640,.33,.076,.018);resonance(171,.08,.09,.018)}
   }
-  // Advect heat upwards through the firebox. Each log feeds a separate plume.
-  const fire=document.createElement('canvas'),fw=fire.width=160,fh=fire.height=124;
-  const fx=fire.getContext('2d'),pixels=fx.createImageData(fw,fh);
-  const heat=new Float32Array(fw*fh),fuel=new Float32Array(fw);
+  // A shared draft bends the upper plume. Small vortices travel from the logs to the tips.
+  const fire=document.createElement('canvas'),w=fire.width=384,h=fire.height=128;
+  const fx=fire.getContext('2d'),pixels=fx.createImageData(w,h);
   const wood=document.querySelector('#wood');
-  function burn(t){
+  const lut=Float32Array.from({length:65536},()=>Math.random()*2-1);
+  function field(x,y){
+    const i=Math.floor(x),j=Math.floor(y),a=i&255,b=(i+1)&255,c=(j&255)<<8,d=((j+1)&255)<<8;
+    let u=x-i,v=y-j;
+    u*=u*(3-2*u);v*=v*(3-2*v);
+    return (lut[c+a]*(1-u)+lut[c+b]*u)*(1-v)+(lut[d+a]*(1-u)+lut[d+b]*u)*v;
+  }
+  const clamp=x=>x<0?0:x>1?1:x;
+  const roots=[.24,.31,.352,.415,.46,.502,.547,.593,.637,.696,.755];
+  const lengths=[.29,.4,.61,.36,.77,.52,.68,.39,.56,.43,.23];
+  const heights=new Float32Array(w),base=new Float32Array(w);
+  const palette=new Uint8ClampedArray(256*4);
+  for(let k=0;k<256;k++){
+    const v=k/255;
+    palette.set([255,55+230*v**.75,5+202*v**2.7,255*clamp(v*3.7)],4*k);
+  }
+  for(let x=0;x<w;x++)base[x]=.774+.036*Math.cos(x*.074)+.017*Math.sin(x*.14);
+  const sparks=Array.from({length:19},()=>({birth:-100,life:1}));
+  function burn(time){
     const data=pixels.data;
-    for(let x=1;x<fw-1;x++){
-      const u=x/fw;
-      const bed=Math.max(0,1-(u-.5)**2*5);
-      fuel[x]=.65*fuel[x]+.35*bed*(.73+Math.random()*.8+.42*Math.sin(x*.29+t*.005));
-      const y=Math.floor(106-Math.min(28,Math.max(0,(x-22)*.32),Math.max(0,(144-x)*.72)));
-      heat[y*fw+x]=fuel[x];
+    heights.fill(0);
+    for(let i=0;i<roots.length;i++){
+      const strength=lengths[i]*(.86+.38*field(i*7.7,time*3.1)+.19*field(i*13.6,time*7.8));
+      const center=w*(roots[i]+.007*Math.sin(time*4+i));
+      const radius=8+lengths[i]*17;
+      for(let x=Math.floor(center-radius);x<=center+radius;x++){
+        const q=(x-center)/radius;
+        heights[x]=Math.max(heights[x],strength*(1-Math.abs(q)));
+      }
     }
-    for(let y=0;y<fh-3;y++){
-      const curl=.48*Math.sin(y*.092+t*.006)+.34*Math.sin(t*.003+y*.11);
-      for(let x=2;x<fw-2;x++){
-        const i=y*fw+x, drift=curl+.69*Math.sin(x*.21+t*.006+y*.058)+(x-80)*.009;
-        const j=i+fw*(2+(Math.random()<.36))+Math.round(drift+Math.random()*1.7-.85);
-        const v=Math.max(0,(heat[j]*.55+(heat[j-1]+heat[j+1])*.225)*.989-.006-Math.random()*.026);
-        heat[i]=v;
-        const a=i*4,k=Math.min(1,v*1.25);
-        data[a]=255;data[a+1]=255*Math.pow(k,.83);data[a+2]=218*k**3;
-        data[a+3]=255*Math.min(1,v*3.8)*Math.min(1,y/18)*Math.min(1,x/22,(fw-x)/22);
+    data.fill(0);
+    for(let y=5;y<h*.84;y++){
+      const rise=Math.max(0,.78-y/h),past=time-rise*.39;
+      const draft=36*Math.sin(past*2.65)+11*Math.sin(past*4.31+.65)+10*field(3,past*1.7);
+      const lift=y*.035+time*4.1;
+      for(let x=40;x<w-40;x++){
+        const dy=base[x]-y/h;
+        if(dy<-.045)continue;
+        const curl=field(x*.032,lift);
+        const fine=field(x*.073+curl,y*.072+time*7.1);
+        const u=x-rise*(draft+25*curl+9*fine);
+        const j=Math.floor(u);
+        const hot=heights[j]+(heights[j+1]-heights[j])*(u-j);
+        if(!(hot>0))continue;
+        const heat=hot-dy+.135*curl+.08*fine+.045*field(x*.15,y*.14+time*11);
+        const v=clamp(heat*1.45)*clamp((dy+.045)*23)*clamp((y-5)*.08);
+        if(v<=0)continue;
+        const p=(y*w+x)*4,k=(v*255|0)*4;
+        data[p]=255;data[p+1]=palette[k+1];data[p+2]=palette[k+2];data[p+3]=palette[k+3];
       }
     }
     fx.putImageData(pixels,0,0);
@@ -151,20 +180,38 @@ const hearth=(()=>{
   function flicker(t){
     if(!active||document.hidden)return;
     if(!reduced.matches)frame=requestAnimationFrame(flicker);
-    if(t-last<34&&!reduced.matches)return;
-    if(!last)for(let k=0;k<48;k++)burn(t-1700+34*k);
-    last=t;burn(t);ctx.clearRect(0,0,400,240);
-    const intensity=.6+.12*Math.sin(t*.013)+.09*Math.sin(t*.023)+Math.random()*.09;
+    if(t-last<30&&!reduced.matches)return;
+    last=t;
+    const time=t*.001;
+    const intensity=.61+.14*field(time*2,5)+.09*field(time*8,12);
     wood.style.setProperty('--glow',intensity);
-    const light=ctx.createRadialGradient(200,165,0,200,165,179);
-    light.addColorStop(0,'rgba(255,128,26,'+intensity+')');
-    light.addColorStop(.6,'rgba(255,75,4,.13)');light.addColorStop(1,'transparent');
-    ctx.fillStyle=light;ctx.fillRect(0,0,400,240);
-    ctx.drawImage(fire,113,25,174,180);
-    for(let i=0;i<18;i++){
-      const f=(t*(.00038+.00002*i)+i*.317)%1;
-      ctx.fillStyle='rgba(255,184,70,'+(.93*(1-f))+')';
-      ctx.fillRect(200+64*Math.sin(i*23)*(1-.5*f)+10*Math.sin(t*.005+i),191-149*f,1.1,2.3);
+    const rect=flame.getBoundingClientRect();
+    if(rect.bottom<0||rect.top>innerHeight||rect.right<0||rect.left>innerWidth)return;
+    burn(time);
+    ctx.setTransform(flame.width/w,0,0,flame.height/h,0,0);
+    ctx.clearRect(0,0,w,h);
+    // Dim the photographed flame tips, leaving the logs and ember bed visible.
+    ctx.globalCompositeOperation='source-over';
+    const mask=ctx.createLinearGradient(0,0,0,h);
+    mask.addColorStop(0,'#140e0800');mask.addColorStop(.38,'#160d08ed');
+    mask.addColorStop(.57,'#210e06e8');mask.addColorStop(.79,'#30120000');
+    ctx.fillStyle=mask;ctx.fillRect(0,0,w,h);
+    ctx.globalCompositeOperation='screen';
+    const light=ctx.createRadialGradient(192,97,6,192,97,161);
+    light.addColorStop(0,'rgba(255,96,10,'+intensity+')');
+    light.addColorStop(.65,'rgba(238,61,4,.12)');light.addColorStop(1,'transparent');
+    ctx.fillStyle=light;ctx.fillRect(0,0,w,h);
+    ctx.drawImage(fire,0,0);
+    for(const s of sparks){
+      if(time>s.birth+s.life){
+        s.birth=time+Math.random()*2.8;s.life=.45+Math.random()*.7;
+        s.x=103+Math.random()*179;s.speed=47+Math.random()*64;s.phase=Math.random()*6.28;
+      }
+      const age=time-s.birth;
+      if(age<0)continue;
+      const f=age/s.life;
+      const x=s.x+f*(14*Math.sin(time*2.65)+6*Math.sin(time*9+s.phase));
+      ctx.fillStyle='rgba(255,194,83,'+(1-f)+')';ctx.fillRect(x,99-age*s.speed,1,1.3+f*2);
     }
   }
   function update(){sync();cancelAnimationFrame(frame);flicker(performance.now())}

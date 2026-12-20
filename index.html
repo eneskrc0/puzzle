@@ -148,7 +148,7 @@ h2{font-size:clamp(24px,5vw,32px);margin-bottom:6px}
 </style>
 <link rel="stylesheet" href="cabin.css">
 <div id="game" hidden>
-  <div id="camera"><div id="cabin"><canvas id="firelight" width="400" height="240" aria-hidden="true"></canvas></div><div id="wood"></div><div id="surface"><canvas id="cv"></canvas></div></div>
+  <div id="camera"><div id="cabin"><canvas id="firelight" width="960" height="360" aria-hidden="true"></canvas></div><div id="wood"></div><div id="surface"><canvas id="cv"></canvas></div></div>
   <div class="gbar gt">
     <button id="backBtn" aria-label="Kaydet ve menüye dön">← Menü</button>
     <div class="hud"><b id="hudPct">%0</b> <small id="hudTxt">0 parça yerinde</small><div class="pb"><i id="hudBar"></i></div></div>
@@ -366,24 +366,69 @@ function edge(x,x0,y0,x1,y1,s,k){if(!s){x.lineTo(x1,y1);return}
 function path(x,c,r,X,Y){const s=G.cell;x.beginPath();x.moveTo(X,Y);
   const e=(si,a,b,cc,d)=>{const g=sgn(c,r,si);edge(x,a,b,cc,d,g,g?scl(c,r,si):1)};
   e(0,X,Y,X+s,Y);e(1,X+s,Y,X+s,Y+s);e(2,X+s,Y+s,X,Y+s);e(3,X,Y+s,X,Y);x.closePath()}
-function drawPiece(i){const{C,cell,pad,S,actx:a,src}=G,c=i%C,r=i/C|0,ax=c*S,ay=r*S,X=ax+pad,Y=ay+pad;
-  a.save();path(a,c,r,X,Y+1.9);a.fillStyle='#af8655';a.shadowColor='#261d1045';a.shadowBlur=3;a.shadowOffsetY=2;a.fill();a.restore();
-  a.save();path(a,c,r,X,Y);a.clip();a.drawImage(src,c*cell,r*cell,S,S,ax,ay,S,S);a.restore();
-  path(a,c,r,X,Y);a.lineWidth=1;a.strokeStyle='rgba(255,255,255,.3)';a.stroke()}
-function bake(i){const{C,cell,pad,S,bctx:b,src}=G,c=i%C,r=i/C|0;
-  b.save();path(b,c,r,c*cell+pad,r*cell+pad);b.clip();b.drawImage(src,c*cell,r*cell,S,S,c*cell,r*cell,S,S);b.restore();
-  path(b,c,r,c*cell+pad,r*cell+pad);b.lineWidth=.8;b.strokeStyle='rgba(0,0,0,.14)';b.stroke()}
-
+// Use the original photograph for each cut. Procedural art is rendered once at print resolution.
+function imageRegion(dest,x,y,w,h,dx,dy){
+  const {src,texScale,texX,texY}=G;
+  dest.drawImage(src,texX+x*texScale,texY+y*texScale,w*texScale,h*texScale,dx,dy,w,h);
+}
+function face(dest,i,x,y){
+  const {C,cell,pad,S}=G,c=i%C,r=i/C|0;
+  dest.save();path(dest,c,r,x,y);dest.clip();
+  imageRegion(dest,c*cell-pad,r*cell-pad,S,S,x-pad,y-pad);
+  dest.restore();
+}
+function drawPiece(i){
+  const {C,pad,S,actx:a}=G;
+  const x=i%C*S+pad,y=(i/C|0)*S+pad;
+  face(a,i,x,y);
+  path(a,i%C,i/C|0,x,y);a.lineWidth=.75;a.strokeStyle='#ffffff57';a.stroke();
+}
+function bake(i){
+  const {C,cell,bctx:b}=G,c=i%C,r=i/C|0;
+  face(b,i,c*cell,r*cell);
+  path(b,c,r,c*cell,r*cell);b.lineWidth=.45;b.strokeStyle='#28180e42';b.stroke();
+}
+function allocateTextures(art){
+  const {C,R,W,H,S,scene}=G;
+  if(art){
+    G.src=art;
+    G.texScale=Math.min(art.naturalWidth/W,art.naturalHeight/H);
+    G.texX=(art.naturalWidth-W*G.texScale)/2;G.texY=(art.naturalHeight-H*G.texScale)/2;
+  }else{
+    G.texX=G.texY=0;G.texScale=2304/W;
+    G.src=document.createElement('canvas');G.src.width=2304;G.src.height=Math.ceil(H*G.texScale);
+    const pen=G.src.getContext('2d');pen.scale(G.texScale,G.texScale);paint(pen,scene,W,H);
+  }
+  G.board=document.createElement('canvas');
+  G.board.width=Math.ceil(W*G.texScale);G.board.height=Math.ceil(H*G.texScale);
+  G.bctx=G.board.getContext('2d');G.bctx.scale(G.texScale,G.texScale);
+  if(G.N>100){
+    G.atlas=document.createElement('canvas');G.atlas.width=C*S;G.atlas.height=R*S;
+    G.actx=G.atlas.getContext('2d');
+  }
+}
+let resolutionTimer;
+function rasterizeView(){
+  // Budget the backing store for mobile GPUs, including a 3x zoom on retina displays.
+  if(!vw||!vh)return;
+  const density=Math.min((devicePixelRatio||1)*magnification*1.15,4096/Math.max(vw,vh),Math.sqrt(9500000/(vw*vh)));
+  const width=Math.round(vw*density),height=Math.round(vh*density);
+  if(cv.width!==width||cv.height!==height){
+    cv.width=width;cv.height=height;
+    ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality='high';
+  }
+  dpr=density;dirty=true;
+}
 // Perspective projection about the near edge. Invert the same homography for every pointer.
 let slope=0,stretch=1,settling=null;
 function plane(x,y){
   const v=(y-vh)/(stretch+slope*(y-vh));
   return [vw/2+(x-vw/2)*(1-slope*v),vh+v];
 }
-function resize(){dpr=Math.min(2,devicePixelRatio||1);vw=innerWidth;vh=innerHeight;stretch=vw>vh?1.36:1.23;
+function resize(){vw=innerWidth;vh=innerHeight;stretch=vw>vh?1.36:1.23;
   slope=(stretch-1)/Math.max(1,vh-$('#cabin').offsetHeight);
   cv.style.transform='matrix3d(1,0,0,0,0,'+stretch+',0,'+(-slope)+',0,0,1,0,0,0,0,1)';
-  cv.width=vw*dpr|0;cv.height=vh*dpr|0;dirty=true}
+  rasterizeView()}
 // Only viewport dimensions and puzzle size determine the board transform.
 function slots(wide){
   const {C,R,N,cell,W,H}=G;
@@ -462,9 +507,9 @@ function draw(){dirty=false;const{W,H,pad,S,C,atlas,px,py,order}=G;
   const felt=ctx.createLinearGradient(0,0,0,H);felt.addColorStop(0,'#e0d4c2');felt.addColorStop(1,'#c9bca9');
   ctx.fillStyle=felt;ctx.fillRect(0,0,W,H);
   ctx.strokeStyle='#96826c80';ctx.lineWidth=3/z;ctx.strokeRect(0,0,W,H);
-  ctx.globalAlpha=.115;ctx.drawImage(G.src,pad,pad,W,H,0,0,W,H);ctx.restore();
-  if(ghost){ctx.globalAlpha=.3;ctx.drawImage(G.src,pad,pad,W,H,0,0,W,H);ctx.globalAlpha=1}
-  ctx.drawImage(G.board,-pad,-pad);
+  ctx.globalAlpha=.115;imageRegion(ctx,0,0,W,H,0,0);ctx.restore();
+  if(ghost){ctx.globalAlpha=.3;imageRegion(ctx,0,0,W,H,0,0);ctx.globalAlpha=1}
+  ctx.drawImage(G.board,0,0,W,H);
   const x0=-ox/z-S,y0=-oy/z-S,x1=(vw-ox)/z,y1=(vh-oy)/z;
   for(const i of order){const x=px[i],y=py[i];if(x<x0||y<y0||x>x1||y>y1)continue;const held=drag&&G.gid[i]===drag.g;
     const now=performance.now(),land=settling?.g===G.gid[i]?Math.max(0,1-(now-settling.time)/165):0;
@@ -494,7 +539,8 @@ function draw(){dirty=false;const{W,H,pad,S,C,atlas,px,py,order}=G;
         path(ctx,i%C,i/C|0,x,y+depth*.55/z);ctx.fillStyle='#d4ab76';ctx.fill();
       }
     }
-    ctx.drawImage(atlas,(i%C)*S,(i/C|0)*S,S,S,x-pad,y-pad,S,S);
+    if(!big||magnification>1.25)face(ctx,i,x,y);
+    else ctx.drawImage(atlas,(i%C)*S,(i/C|0)*S,S,S,x-pad,y-pad,S,S);
     if(!big){
       path(ctx,i%C,i/C|0,x,y);
       ctx.lineWidth=1.15/z;
@@ -529,7 +575,12 @@ let drag=null;
 const camera=$('#camera'), fingers=new Map();
 let magnification=1,offsetX=0,offsetY=0,pinch=null,pan=null;
 function setView(scale,x,y){
+  const previous=magnification;
   magnification=Math.max(1,Math.min(3,scale));
+  if(previous!==magnification){
+    clearTimeout(resolutionTimer);
+    resolutionTimer=setTimeout(rasterizeView,80);
+  }
   const bound=(v,size)=>Math.max(size*(1-magnification),Math.min(0,v));
   offsetX=bound(x,vw);offsetY=bound(y,vh);
   camera.style.transform='translate('+offsetX+'px,'+offsetY+'px) scale('+magnification+')';
@@ -651,9 +702,7 @@ async function openGame(d,fresh){
   const er=rng(G.seed);G.hs=new Int8Array((R-1)*C);G.hk=new Float32Array((R-1)*C);G.vs=new Int8Array(R*(C-1));G.vk=new Float32Array(R*(C-1));
   for(let i=0;i<G.hs.length;i++){G.hs[i]=er()<.5?1:-1;G.hk[i]=.85+er()*.25}
   for(let i=0;i<G.vs.length;i++){G.vs[i]=er()<.5?1:-1;G.vk[i]=.85+er()*.25}
-  G.src=document.createElement('canvas');G.src.width=W+2*pad;G.src.height=H+2*pad;const sx=G.src.getContext('2d');sx.translate(pad,pad);paint(sx,G.scene,W,H);
-  G.atlas=document.createElement('canvas');G.atlas.width=C*S;G.atlas.height=R*S;G.actx=G.atlas.getContext('2d');
-  G.board=document.createElement('canvas');G.board.width=W+2*pad;G.board.height=H+2*pad;G.bctx=G.board.getContext('2d');
+  allocateTextures(artwork);
   G.px=new Float32Array(N);G.py=new Float32Array(N);G.gid=new Int32Array(N);
   if(fresh||!d.pos){for(let i=0;i<N;i++)G.gid[i]=i}
   else{const p=String(d.pos).split(',').map(Number),g=String(d.g).split(',').map(Number);for(let i=0;i<N;i++){G.px[i]=p[2*i]||0;G.py[i]=p[2*i+1]||0;G.gid[i]=Number.isFinite(g[i])?g[i]:i}}
@@ -661,7 +710,7 @@ async function openGame(d,fresh){
   if(fresh){const sr=rng(G.seed^0x27d4eb2f),o=[...G.groups.keys()];for(let i=o.length-1;i>0;i--){const j=sr()*(i+1)|0;[o[i],o[j]]=[o[j],o[i]]}G.order=o.flatMap(g=>G.groups.get(g))}
   else G.order=[...G.groups.values()].flat();
   $('#loadTxt').textContent=`${N} parça kesiliyor…`;
-  for(let i=0;i<N;i++){drawPiece(i);if(i%150===149){$('#loadBar').style.width=(i/N*100)+'%';await new Promise(r=>setTimeout(r,0));if(!G||G.id!==d.id)return}}
+  if(G.atlas)for(let i=0;i<N;i++){drawPiece(i);if(i%150===149){$('#loadBar').style.width=(i/N*100)+'%';await new Promise(r=>setTimeout(r,0));if(!G||G.id!==d.id)return}}
   for(let i=0;i<N;i++)if(G.gid[i]<0){bake(i);G.placed++}
   G.done=G.placed>=N;G.loading=false;$('#loadOv').hidden=true;hud();fitBoard();
   let collect=fresh||!d.pos;

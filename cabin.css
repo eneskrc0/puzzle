@@ -24,7 +24,7 @@ main{border-radius:0}
 .go{border-radius:30px;font-size:15px;min-height:48px}
 #camera{position:absolute;inset:0;transform-origin:0 0;touch-action:none;background:#e8dcc9 url(art/salon.webp) center/100% 100% no-repeat}#game{overflow:hidden;--edge:19.7%;--front:89.3%;--corner:15%}
 #cabin{position:absolute;top:0;width:100%;height:var(--edge);overflow:hidden}
-#firelight{position:absolute;width:42%;height:59%;left:29%;top:18%;mix-blend-mode:screen;opacity:.64;clip-path:inset(12% 20% 15%)}
+#firelight{position:absolute;left:37.4%;width:25.2%;top:24.7%;height:43%;pointer-events:none}
 #wood{position:absolute;top:var(--edge);height:34%;width:60%;left:20%;background:radial-gradient(ellipse 48% 90% at 50% 0%,#fff9de66,transparent);opacity:var(--glow,.5)}
 #surface{position:absolute;inset:0;clip-path:polygon(var(--corner) var(--edge),calc(100% - var(--corner)) var(--edge),100% 64%,100% var(--front),0 var(--front),0 64%)}
 #cv{cursor:default;transform-origin:50% 100%}
@@ -47,7 +47,7 @@ main{border-radius:0}
 @media(max-aspect-ratio:1/1){
  #camera{background-image:url(art/portrait.webp)}#game{--edge:17.45%;--front:90.3%;--corner:13%}
  #surface{clip-path:polygon(13% var(--edge),87% var(--edge),100% 30%,100% var(--front),0 var(--front),0 30%)}
- #firelight{width:56%;height:46%;top:32%;left:22%}
+ #firelight{left:34.3%;width:32%;top:42.7%;height:32%}
  .scenes{grid-template-columns:repeat(3,1fr)}
  .gt{gap:6px}.gt .hud{padding:6px 10px}.gt button{padding:0 11px}
 }
