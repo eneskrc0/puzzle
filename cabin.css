@@ -75,3 +75,4 @@ main{border-radius:0}
  #zoomReset{width:39px;font-size:11px}
 }
 @media(max-width:355px){.gb button{padding:0 4px}.gb .zoomTools button{width:29px}}
+#camera.zoomed,#camera.zoomed #cv{cursor:grab}#camera.zoomed:active,#camera.zoomed #cv:active{cursor:grabbing}

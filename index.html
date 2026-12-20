@@ -525,54 +525,68 @@ function snap(g){const{px,py,gid,groups,cell,C,R}=G,t=cell*.3;let again=true,n=0
 function pulse(){hearth.sound('snap');try{navigator.vibrate&&navigator.vibrate(12)}catch(e){}}
 
 let drag=null;
-// Move the camera only on explicit zoom. Keep game coordinates in table space.
+// Camera gestures transform the room, table and pieces together in screen space.
 const camera=$('#camera'), fingers=new Map();
-let magnification=1,offsetX=0,offsetY=0,pinch=null;
-function zoomTo(value,x=vw/2,y=vh*.535){
-  const next=Math.max(1,Math.min(3,value));
-  const ratio=next/magnification;
-  const bound=(v,size)=>Math.max(size*(1-next),Math.min(0,v));
-  offsetX=bound(x-(x-offsetX)*ratio,vw);
-  offsetY=bound(y-(y-offsetY)*ratio,vh);
-  magnification=next;
-  camera.style.transform='translate('+offsetX+'px,'+offsetY+'px) scale('+next+')';
-  $('#zoomReset').textContent='%'+Math.round(next*100);
-  $('#zoomOut').disabled=next<=1;
-  $('#zoomIn').disabled=next>=3;
+let magnification=1,offsetX=0,offsetY=0,pinch=null,pan=null;
+function setView(scale,x,y){
+  magnification=Math.max(1,Math.min(3,scale));
+  const bound=(v,size)=>Math.max(size*(1-magnification),Math.min(0,v));
+  offsetX=bound(x,vw);offsetY=bound(y,vh);
+  camera.style.transform='translate('+offsetX+'px,'+offsetY+'px) scale('+magnification+')';
+  camera.classList.toggle('zoomed',magnification>1);
+  $('#zoomReset').textContent='%'+Math.round(magnification*100);
+  $('#zoomOut').disabled=magnification<=1;
+  $('#zoomIn').disabled=magnification>=3;
 }
-function resetLens(){fingers.clear();pinch=null;zoomTo(1)}
+function zoomTo(value,x=vw/2,y=vh*.535){
+  const next=Math.max(1,Math.min(3,value)),ratio=next/magnification;
+  setView(next,x-(x-offsetX)*ratio,y-(y-offsetY)*ratio);
+}
+function resetLens(){fingers.clear();pan=pinch=null;zoomTo(1)}
 for(const [name,step] of [['zoomOut',-1],['zoomReset',0],['zoomIn',1]]){
   $('#'+name).onclick=()=>{
-    if(!drag&&!pinch)zoomTo(step?magnification+.25*step:1);
+    if(!drag&&!pinch&&!pan)zoomTo(step?magnification+.25*step:1);
   };
 }
 camera.addEventListener('wheel',e=>{
   e.preventDefault();
-  if(!drag&&!pinch)zoomTo(magnification*Math.exp(-Math.sign(e.deltaY)*.12),e.clientX,e.clientY);
+  if(!drag&&!pinch&&!pan)zoomTo(magnification*Math.exp(-Math.sign(e.deltaY)*.12),e.clientX,e.clientY);
 },{passive:false});
 camera.addEventListener('pointerdown',e=>{
   if(e.pointerType!=='touch'||!G||G.loading)return;
   fingers.set(e.pointerId,[e.clientX,e.clientY]);
   if(fingers.size!==2)return;
+  pan=null;
   if(drag){
     const dx=drag.startX-drag.wx,dy=drag.startY-drag.wy;
     for(const i of G.groups.get(drag.g)){G.px[i]+=dx;G.py[i]+=dy}
     drag=null;dirty=true;
   }
   const [a,b]=fingers.values();
-  pinch={distance:Math.max(1,Math.hypot(a[0]-b[0],a[1]-b[1])),scale:magnification,x:(a[0]+b[0])/2,y:(a[1]+b[1])/2};
+  pinch={distance:Math.max(1,Math.hypot(a[0]-b[0],a[1]-b[1])),scale:magnification,
+    x:((a[0]+b[0])/2-offsetX)/magnification,y:((a[1]+b[1])/2-offsetY)/magnification};
 },true);
+// Let the piece handler claim the pointer before a blank-area drag can start.
+camera.addEventListener('pointerdown',e=>{
+  if(!G||G.loading||drag||pan||pinch||magnification<=1||e.button!==0)return;
+  pan={id:e.pointerId,x:e.clientX-offsetX,y:e.clientY-offsetY};
+  try{camera.setPointerCapture(e.pointerId)}catch{}
+});
 camera.addEventListener('pointermove',e=>{
-  if(!fingers.has(e.pointerId))return;
-  fingers.set(e.pointerId,[e.clientX,e.clientY]);
-  if(!pinch||fingers.size!==2)return;
+  if(fingers.has(e.pointerId))fingers.set(e.pointerId,[e.clientX,e.clientY]);
+  if(pan?.id===e.pointerId){
+    setView(magnification,e.clientX-pan.x,e.clientY-pan.y);
+    return;
+  }
+  if(!pinch||fingers.size!==2||!fingers.has(e.pointerId))return;
   const [a,b]=fingers.values(),distance=Math.hypot(a[0]-b[0],a[1]-b[1]);
-  if(!pinch.started&&Math.abs(distance-pinch.distance)<6)return;
-  pinch.started=true;
-  zoomTo(pinch.scale*distance/pinch.distance,pinch.x,pinch.y);
+  if(Math.abs(distance-pinch.distance)>=6)pinch.started=true;
+  const scale=Math.max(1,Math.min(3,pinch.started?pinch.scale*distance/pinch.distance:pinch.scale));
+  setView(scale,(a[0]+b[0])/2-pinch.x*scale,(a[1]+b[1])/2-pinch.y*scale);
 },true);
 for(const type of ['pointerup','pointercancel','lostpointercapture']){
   camera.addEventListener(type,e=>{
+    if(pan?.id===e.pointerId)pan=null;
     if(fingers.delete(e.pointerId)&&fingers.size<2)pinch=null;
   },true);
 }
@@ -582,7 +596,7 @@ function restAngle(i){
   return G.N<=40&&G.gid[i]>=0&&G.groups.get(G.gid[i])?.length===1 ? .155*Math.sin(i*32.42+G.seed%1000):0;
 }
 cv.addEventListener('pointerdown',e=>{
-  if(!G||G.loading||G.done||drag||pinch||e.button!==0)return;
+  if(!G||G.loading||G.done||drag||pinch||pan||e.button!==0)return;
   const [wx,wy]=W2(e.clientX,e.clientY),i=hit(wx,wy);
   if(i<0)return;
   e.preventDefault();
