@@ -92,7 +92,7 @@ main{border-radius:0}
  #surface{clip-path:polygon(13% var(--edge),87% var(--edge),100% 35%,100% var(--front),0 var(--front),0 35%)}
 }
 #cabin{box-shadow:0 4px 16px #2d190f38}
-#camera:after{content:"";position:absolute;pointer-events:none;inset:var(--edge) 0 0;background:linear-gradient(180deg,#251a16a6,transparent 62%);clip-path:polygon(0 0,15% 0,0 54%,0 0,100% 0,100% 54%,85% 0)}
+#camera:after{content:"";position:absolute;pointer-events:none;inset:var(--edge) 0 0;background:linear-gradient(180deg,#251a1638,transparent 62%);clip-path:polygon(0 0,15% 0,0 54%,0 0,100% 0,100% 54%,85% 0)}
 @media(max-aspect-ratio:1/1){#camera:after{clip-path:polygon(0 0,13% 0,0 15%,0 0,100% 0,100% 15%,87% 0)}}
 #camera,#planeLayer{transform-style:preserve-3d}#planeLayer{pointer-events:none}#cv{pointer-events:auto}
 #game{overflow:clip}
@@ -113,6 +113,6 @@ main{border-radius:0}
 #game{--side:64%}
 @media(max-aspect-ratio:1/1){#game{--side:35%}}
 #roomExt{position:absolute;left:0;right:0;top:var(--edge);height:calc(var(--side) - var(--edge) + 6%);z-index:-1;
-  background:url(art/dusk_floor.webp) center top / var(--room-w) calc(var(--room-h) * .9) no-repeat,#3a281e}
+  background:url(art/dusk_floor.webp) center top / var(--room-w) calc(var(--room-h) * .9) no-repeat,#6e5038}
 #camera:before{clip-path:polygon(var(--corner) var(--edge),calc(100% - var(--corner)) var(--edge),100% var(--side),100% 100%,0 100%,0 var(--side))}
 #cabin{box-shadow:none}
