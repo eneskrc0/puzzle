@@ -36,6 +36,7 @@
 - Kutudan önce kaydedilmiş büyük puzzle'lar açılınca dağınık tek parçalar karıştırılıp kutuya alınıyor. Birleşik ve yerleşmiş parçalar yerinde kalıyor
 - Küçük puzzle'larda dik telefonda tahta üstte, bütün parçalar altında. Yatay ekranda parçalar tahtanın iki yanında
 - Kutu şeridinde kaydırmadan en az 20 parça görünüyor. Telefonda 3 sıra × 7, bilgisayarda 2 sıra
+- Kolay yerleştirme. Parça doğru yerine ve doğru komşusuna ekranda en az 24 piksel yaklaşınca yapışıyor. Dokunarak sürüklerken küçük parçalar parmağın üstünde duruyor. Doğru yere yaklaşınca o yer yeşil parlıyor. Parçayı tutmak için dokunma alanı da genişledi
 
 ## Yapılacaklar
 - [ ] Firebase projesini kurup firebase-config.js dosyasını doldurmak (adımlar README içinde)

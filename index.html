@@ -569,7 +569,7 @@ strip.addEventListener('pointerdown',e=>{
     if(dy<-10&&-dy>Math.abs(dx)){
       try{c.setPointerCapture(ev.pointerId)}catch{}
       const i=+c.dataset.i,[wx,wy]=W2(ev.clientX,ev.clientY);
-      G.tray[i]=-1;G.px[i]=wx-G.cell/2;G.py[i]=wy-G.cell/2;c.style.visibility='hidden';
+      G.tray[i]=-1;G.px[i]=wx-G.cell/2;G.py[i]=wy-G.cell/2-liftFor(ev);c.style.visibility='hidden';
       settling=null;toTop(G.gid[i]);hearth.sound('pick');
       drag={g:G.gid[i],wx,wy,startX:wx,startY:wy,id:ev.pointerId,moved:true,since:performance.now(),slide:0,lean:0};pager();invalidate();
     }
@@ -719,6 +719,15 @@ function sharpen(ctx,jobs,gen){
   if(now){toWorld(ctx);ctx.save();tableClip(ctx);const t=performance.now();for(const j of jobs)sharpJob(ctx,j,t);ctx.restore()}
   else requestAnimationFrame(run);
 }
+// When the piece in hand is close enough to its place on the board, that place lights up.
+function targetGlow(m){
+  const {C,cell,px,py}=G,p=m[0],dx=(p%C)*cell-px[p],dy=(p/C|0)*cell-py[p],t=snapReach();
+  if(Math.abs(dx)>=t||Math.abs(dy)>=t)return;
+  const s=z*magnification;fctx.save();fctx.shadowColor='#7dff9a';fctx.shadowBlur=14*dpr/magnification;
+  fctx.fillStyle='#8cffa83a';fctx.strokeStyle='#5fe07f';fctx.lineWidth=2.5/s;
+  for(const i of m){const c=i%C,r=i/C|0;path(fctx,c,r,c*cell,r*cell);fctx.fill();fctx.stroke()}
+  fctx.restore();
+}
 function draw(){dirty=false;const{S,cell}=G;
   B[0]=(cropX-ox)/z-S;B[1]=(cropY-oy)/z-S;B[2]=(cropX+cropW-ox)/z+S;B[3]=(cropY+cropH-oy)/z+S;
   const now=performance.now();
@@ -729,10 +738,12 @@ function draw(){dirty=false;const{S,cell}=G;
   const g=drag?drag.g:settling?.g,m=g!=null&&G.groups.get(g);
   if(m){
     let a=1e9,b=1e9,c=-1e9,d=-1e9;for(const i of m){a=Math.min(a,G.px[i]);b=Math.min(b,G.py[i]);c=Math.max(c,G.px[i]);d=Math.max(d,G.py[i])}
-    const k=cell*.9+24/z;
+    const k=cell*.9+24/z+snapReach();
     const x0=Math.max(0,Math.floor(sx*((a-k)*z+ox-cropX))),y0=Math.max(0,Math.floor(sy*((b-k-12/z)*z+oy-cropY)));
     const x1=Math.min(fg.width,Math.ceil(sx*((c+cell+k)*z+ox-cropX))),y1=Math.min(fg.height,Math.ceil(sy*((d+cell+k)*z+oy-cropY)));
-    if(x1>x0&&y1>y0){fgBox=[x0,y0,x1-x0,y1-y0];toWorld(fctx);fctx.save();tableClip(fctx);for(const i of m)pieceOn(fctx,i,now);fctx.restore()}
+    if(x1>x0&&y1>y0){fgBox=[x0,y0,x1-x0,y1-y0];toWorld(fctx);fctx.save();tableClip(fctx);
+      if(drag)targetGlow(m);
+      for(const i of m)pieceOn(fctx,i,now);fctx.restore()}
   }
   if(settling)dirty=true;
 }
@@ -786,14 +797,19 @@ function mark(){dirty=true;kick()}
 
 function tableBottom(){const tb=$('#trayBox');return Math.min(vh*(vw>vh ? .893:.903),$('.gb').getBoundingClientRect().top,tb.hidden?1e9:tb.getBoundingClientRect().top)}
 function fitRect(x0,y0,x1,y1){const top=$('#cabin').offsetHeight+4,bot=vh-plane(0,tableBottom()-6)[1],aw=vw*(vw>vh ? .914:.878)-6,ah=Math.max(80,vh-top-bot);z=Math.min(aw/(x1-x0),ah/(y1-y0));ox=(vw-(x1-x0)*z)/2-x0*z;oy=top+(ah-(y1-y0)*z)/2-y0*z;invalidate()}
-function hit(wx,wy){const{px,py,cell,order}=G,m=cell*.32;let near=-1;for(let k=order.length-1;k>=0;k--){const i=order[k];if(hid(i))continue;if(wx>=px[i]-m&&wx<px[i]+cell+m&&wy>=py[i]-m&&wy<py[i]+cell+m){
+// Pieces join when within 40% of a piece, and never less than 24 screen pixels, so small pieces are easy to drop.
+// Only correct places and correct neighbours attract, so a wide reach cannot make a wrong join.
+function snapReach(){return Math.max(G.cell*.4,24/(z*magnification))}
+// Touch drags hold small pieces above the finger, so the finger does not hide where they go.
+function liftFor(e){return e.pointerType==='touch'?Math.max(0,46-G.cell*z*magnification*.5)/(z*magnification):0}
+function hit(wx,wy){const{px,py,cell,order}=G,m=Math.max(cell*.32,10/(z*magnification));let near=-1;for(let k=order.length-1;k>=0;k--){const i=order[k];if(hid(i))continue;if(wx>=px[i]-m&&wx<px[i]+cell+m&&wy>=py[i]-m&&wy<py[i]+cell+m){
     ctx.save();ctx.resetTransform();ctx.translate(px[i]+cell/2,py[i]+cell/2);ctx.rotate(restAngle(i));path(ctx,i%G.C,i/G.C|0,-cell/2,-cell/2);const inside=ctx.isPointInPath(wx,wy);ctx.restore();
     if(inside)return i;
     if(near<0&&Math.abs(wx-px[i]-cell/2)<cell*.56&&Math.abs(wy-py[i]-cell/2)<cell*.56)near=i;
   }}return near}
 function toTop(g){const m=G.groups.get(g);if(!m)return;G.order=G.order.filter(i=>G.gid[i]!==g);for(const i of m)G.order.push(i)}
 function lock(g){const m=G.groups.get(g);for(const p of m){G.gid[p]=-1;bake(p)}G.groups.delete(g);G.order=G.order.filter(i=>G.gid[i]>=0);G.placed+=m.length;hud();if(G.placed>=G.N)win()}
-function snap(g){const{px,py,gid,groups,cell,C,R}=G,t=cell*.3;let again=true,n=0;
+function snap(g){const{px,py,gid,groups,cell,C,R}=G,t=snapReach();let again=true,n=0;
   while(again&&n++<12){again=false;const mem=groups.get(g),p0=mem[0],dx=(p0%C)*cell-px[p0],dy=(p0/C|0)*cell-py[p0];
     if(Math.abs(dx)<t&&Math.abs(dy)<t){for(const q of mem){px[q]+=dx;py[q]+=dy}lock(g);pulse();return}
     outer:for(const p of mem){const c=p%C,r=p/C|0;for(const[dc,dr]of[[1,0],[-1,0],[0,1],[0,-1]]){const cc=c+dc,rr=r+dr;if(cc<0||rr<0||cc>=C||rr>=R)continue;
@@ -893,6 +909,7 @@ cv.addEventListener('pointerdown',e=>{
   e.preventDefault();
   try{cv.setPointerCapture(e.pointerId)}catch{}
   const g=G.gid[i];settling=null;toTop(g);hearth.sound('pick');
+  const lift=liftFor(e);if(lift)for(const p of G.groups.get(g))G.py[p]-=lift;
   drag={g,wx,wy,startX:wx,startY:wy,id:e.pointerId,moved:false,since:performance.now(),slide:0,lean:0};invalidate();
 });
 cv.addEventListener('pointermove',e=>{if(drag&&e.pointerId===drag.id)dragMove(e)});
