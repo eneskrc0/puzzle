@@ -38,7 +38,7 @@
 - Kutu şeridinde kaydırmadan en az 20 parça görünüyor. Telefonda 3 sıra × 7, bilgisayarda 2 sıra
 - Yerleştirme. Parça tam parmağın bırakıldığı yere düşüyor. Doğru yerine ekranda yaklaşık 12 piksel yakın bırakılınca yapışıyor, uzağa atılınca yerini kendiliğinden bulmuyor. Doğru yeri gösteren bir işaret yok. Parçayı tutmak için dokunma alanı genişletildi
 - Tek oda görünümü. Masa fotoğrafı masanın kendi şekline göre kesildi, sandalyeler ve diğer odanın duvarları görünmüyor. Masanın yanlarında ve arkasında şömineli oda loş ve hafif bulanık olarak devam ediyor (art/dusk_floor.webp, oda fotoğrafının alt kenarından üretildi)
-- Masanın yanlarındaki koyu alan yerine odanın devamı. Koltuğun önü ve oturma kısmı aşağı uzuyor, sağda dolaplar zemine iniyor, altta şöminenin ışığını alan sıcak ahşap zemin var. Görüntü tools/room_ext.py ile oda fotoğrafından üretildi (python3 tools/room_ext.py art/dusk.webp art/dusk_floor.webp)
+- Masanın yanlarındaki koyu alan yerine odanın devamı. Koltuğun önü ve oturma kısmı aşağı uzuyor, sağda dolaplar zemine iniyor, altta şöminenin ışığını alan sıcak ahşap zemin var. Görüntü tools/room_ext.py ile oda fotoğrafından üretildi (python3 tools/room_ext.py art/dusk.webp art/dusk_floor.webp). Yumuşatma ve germe yok, keskin dokular. Duvar ve dolaplar aynı zemin çizgisinde, koltuk daha önde olduğu için daha aşağıda bitiyor
 
 ## Yapılacaklar
 - [ ] Firebase projesini kurup firebase-config.js dosyasını doldurmak (adımlar README içinde)
