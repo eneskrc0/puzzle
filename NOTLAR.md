@@ -29,6 +29,9 @@
 ## 21 Aralık 2026
 - iPhone (Safari altyapısı) için netlik düzeltmesi. Parça katmanları kendi GPU katmanına alındı ve piksel boyutuna göre yerleştirildi. Safari artık parçaları ekran çözünürlüğünde yeniden çizip büyütürken germiyor
 - Büyütmede her zaman yüksek kaliteli yumuşatma kullanılıyor
+- Parça kutusu. 300 ve daha büyük puzzle'larda parçalar ekranın altındaki kutu şeridinde 100'er tane duruyor. Oklarla sonraki ya da önceki 100 parçaya geçiliyor, parça yukarı sürüklenerek masaya alınıyor. Kutu boşalınca sıradaki 100 kendiliğinden geliyor
+- Kutu şeridindeki parçalar orijinal resimden kesildiği için net. Kenarları ayır, kenar parçalarını ilk kutulara alıyor
+- Kutu sırası ve açık kutu kaydediliyor, eski kayıtlar eskisi gibi açılıyor
 
 ## Yapılacaklar
 - [ ] Firebase projesini kurup firebase-config.js dosyasını doldurmak (adımlar README içinde)

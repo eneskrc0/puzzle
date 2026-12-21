@@ -165,6 +165,10 @@ h2{font-size:clamp(24px,5vw,32px);margin-bottom:6px}
       <button id="zoomIn" aria-label="Yakınlaştır">+</button>
     </div>
   </div>
+  <div id="trayBox" hidden>
+    <div id="trayStrip" aria-label="Parça kutusu. Bir parçayı yukarı sürükleyerek masaya al."></div>
+    <div class="pager" id="pager"><button id="pgPrev" aria-label="Önceki 100 parça">‹</button><span id="pgTxt" aria-live="polite"></span><button id="pgNext" aria-label="Sonraki 100 parça">›</button></div>
+  </div>
   <div class="toast" id="toast" hidden></div>
   <div class="ov" id="loadOv"><div><h3>Hazırlanıyor</h3><p id="loadTxt">Parçalar kesiliyor…</p><div class="lpb"><i id="loadBar"></i></div></div></div>
   <div class="ov" id="winOv" hidden><div><h3>Tamamlandı!</h3><p id="winTxt"></p><button class="acc go" id="winBtn">Menüye dön</button></div></div>
@@ -482,8 +486,92 @@ function resize(){vw=innerWidth;vh=innerHeight;stretch=vw>vh?1.36:1.23;cabinH=$(
   $('#planeLayer').style.transform='matrix3d(1,0,0,0,0,'+stretch+',0,'+(-slope)+',0,0,1,0,0,0,0,1)';
   rasterizeView()}
 // Only viewport dimensions and puzzle size determine the board transform.
+/* ---------- Parça kutusu ----------
+   Puzzles of 300 or more pieces keep untouched pieces in a box strip under the table, 100 per box page.
+   Pieces are dragged up from the strip onto the table. G.tray[i] is the box page of piece i, or -1 on the table. */
+const TRAY=100,TRAY_MIN=250; // the 300 choice cuts 21 × 14 = 294 pieces
+const hid=i=>!!G.tray&&G.tray[i]>=0;
+const edgePiece=i=>i<G.C||i>=G.C*(G.R-1)||i%G.C===0||i%G.C===G.C-1;
+function pageOf(p){return G.order.filter(i=>G.tray[i]===p)}
+function pageTotal(){let m=-1;for(let i=0;i<G.N;i++)if(G.tray[i]>m)m=G.tray[i];return m+1}
+function boxLeft(){let n=0;for(let i=0;i<G.N;i++)if(G.tray[i]>=0)n++;return n}
+function initTray(){G.tray=new Int16Array(G.N);G.order.forEach((i,k)=>G.tray[i]=Math.floor(k/TRAY));G.page=0}
+// Pieces that are joined or placed are never in the box.
+function sweepTray(){if(!G.tray)return;for(let i=0;i<G.N;i++)if(G.tray[i]>=0&&(G.gid[i]<0||G.groups.get(G.gid[i]).length>1))G.tray[i]=-1}
+const strip=$('#trayStrip');
+// Each box piece is cut from the full image at the strip's size, so it is sharp.
+function thumb(i,size){
+  const {C,cell,pad,texScale,texX,texY}=G,S=cell+2*pad,k=devicePixelRatio||1,c=document.createElement('canvas');
+  c.width=c.height=Math.round(size*k);c.dataset.i=i;c.setAttribute('aria-label','Kutudaki parça');
+  const t=c.getContext('2d'),col=i%C,row=i/C|0;t.imageSmoothingQuality='high';
+  t.scale(c.width/S,c.width/S);t.translate(pad-col*cell,pad-row*cell);
+  path(t,col,row,col*cell+1,row*cell+1.6);t.fillStyle='#0000004d';t.fill();
+  t.save();path(t,col,row,col*cell,row*cell);t.clip();
+  t.drawImage(G.src,texX+(col*cell-pad)*texScale,texY+(row*cell-pad)*texScale,S*texScale,S*texScale,col*cell-pad,row*cell-pad,S,S);t.restore();
+  path(t,col,row,col*cell,row*cell);t.lineWidth=S/size*.8;t.strokeStyle='#fff8e866';t.stroke();
+  return c;
+}
+function renderTray(){
+  const box=$('#trayBox');
+  if(!G?.tray||!boxLeft()){box.hidden=true;return}
+  box.hidden=false;strip.textContent='';strip.scrollLeft=0;
+  const size=parseFloat(getComputedStyle(strip).gridAutoColumns)||56;
+  for(const i of pageOf(G.page))strip.append(thumb(i,size));
+  pager();
+}
+function pager(){
+  if(!G?.tray)return;
+  const here=pageOf(G.page).length,pages=pageTotal();
+  $('#pgTxt').textContent=`Kutu ${G.page+1} / ${pages} · ${here} parça`;
+  const others=G.order.some(i=>G.tray[i]>=0&&G.tray[i]!==G.page);
+  $('#pgPrev').disabled=$('#pgNext').disabled=!others;
+}
+function turnPage(dir,quiet){
+  if(!G?.tray||drag)return;const pages=pageTotal();if(!pages)return renderTray();
+  for(let k=1;k<=pages;k++){const p=((G.page+dir*k)%pages+pages)%pages;if(pageOf(p).length){G.page=p;break}}
+  renderTray();changed();
+  if(!quiet)toast(`Kutu ${G.page+1} açıldı`);
+}
+function trayEdges(){
+  const pages=pageTotal(),inBox=[];for(let p=0;p<pages;p++)inBox.push(...pageOf(p));
+  const edges=inBox.filter(edgePiece);
+  if(!edges.length)return arrange(true);
+  // Edge pieces get boxes of their own. The other pieces start on the box after them.
+  const first=Math.ceil(edges.length/TRAY);
+  edges.forEach((i,k)=>G.tray[i]=Math.floor(k/TRAY));
+  inBox.filter(i=>!edgePiece(i)).forEach((i,k)=>G.tray[i]=first+Math.floor(k/TRAY));
+  G.page=0;renderTray();changed();
+  toast(first>1?`${edges.length} kenar parçası ilk ${first} kutuya alındı.`:`${edges.length} kenar parçası ilk kutuda.`);
+}
+$('#pgPrev').onclick=()=>turnPage(-1);$('#pgNext').onclick=()=>turnPage(1);
+// Mouse wheels scroll the strip sideways.
+strip.addEventListener('wheel',e=>{if(Math.abs(e.deltaY)>Math.abs(e.deltaX)){strip.scrollLeft+=e.deltaY;e.preventDefault()}},{passive:false});
+// Pull a piece up out of the strip onto the table. Sideways moves scroll the strip.
+strip.addEventListener('pointerdown',e=>{
+  const c=e.target.closest('canvas');if(!c||!G||G.loading||G.done||drag||pinch||pan)return;
+  const start={x:e.clientX,y:e.clientY,id:e.pointerId,c};
+  const move=ev=>{
+    if(ev.pointerId!==start.id)return;
+    if(drag){dragMove(ev);return}
+    const dx=ev.clientX-start.x,dy=ev.clientY-start.y;
+    if(Math.abs(dx)>12&&Math.abs(dx)>Math.abs(dy))return end();
+    if(dy<-10&&-dy>Math.abs(dx)){
+      try{c.setPointerCapture(ev.pointerId)}catch{}
+      const i=+c.dataset.i,[wx,wy]=W2(ev.clientX,ev.clientY);
+      G.tray[i]=-1;G.px[i]=wx-G.cell/2;G.py[i]=wy-G.cell/2;c.style.visibility='hidden';
+      settling=null;toTop(G.gid[i]);hearth.sound('pick');
+      drag={g:G.gid[i],wx,wy,startX:wx,startY:wy,id:ev.pointerId,moved:true,since:performance.now(),slide:0,lean:0};pager();invalidate();
+    }
+  };
+  const end=ev=>{
+    if(ev&&ev.pointerId!==start.id)return;
+    for(const t of ['pointermove','pointerup','pointercancel'])c.removeEventListener(t,t==='pointermove'?move:end);
+    if(drag&&drag.id===start.id){drop();c.remove()}
+  };
+  c.addEventListener('pointermove',move);c.addEventListener('pointerup',end);c.addEventListener('pointercancel',end);
+});
 function slots(wide){
-  const {C,R,N,cell,W,H}=G;
+  const {C,R,cell,W,H}=G,N=G.tray?Math.min(G.N,60):G.N; // box pieces wait in the strip, so the table keeps room for about 60
   const per=wide?R:Math.ceil(C*.83),step=1.65*cell;
   const rows=Math.ceil(N/(2*per)),span=per*step,depth=rows*step+.35*cell;
   const points=[];
@@ -502,13 +590,13 @@ function fitBoard(){
 function arrange(edges=false,initial=false){
   const {C,R,N,groups,order,gid,px,py,cell}=G;
   const edge=i=>i<C||i>=C*(R-1)||i%C===0||i%C===C-1;
-  const free=order.filter(i=>groups.get(gid[i]).length===1);
-  if(!free.length){if(!initial)toast('Toplanacak serbest parça yok.');return}
+  const free=order.filter(i=>!hid(i)&&groups.get(gid[i]).length===1);
+  if(!free.length){if(!initial)toast(G.tray?'Masada toplanacak tek parça yok. Kutudakiler aşağıda.':'Toplanacak serbest parça yok.');return}
   const count=free.filter(edge).length;
   if(edges&&!count){toast('Serbest kenar parçası kalmadı.');return}
   // Keep connected groups in place. Prefer empty slots around them.
   const occupied=new Set();
-  for(const i of order)if(groups.get(gid[i]).length>1){
+  for(const i of order)if(!hid(i)&&groups.get(gid[i]).length>1){
     const a=Math.round(px[i]/cell),b=Math.round(py[i]/cell);
     for(let u=-1;u<=1;u++)for(let v=-1;v<=1;v++)occupied.add((a+u)*10000+b+v);
   }
@@ -544,6 +632,7 @@ addEventListener('resize',()=>{
   resize();if(!sameWidth)resetLens();else invalidate();
   if(G&&!G.loading){
     fitBoard();
+    if(G.tray)renderTray();
     if(wide!==(vw>vh))arrange(false,true);
     for(const m of G.groups.values())constrainGroup(m);
   }
@@ -586,7 +675,7 @@ function drawStatic(ctx){const{W,H,C,order}=G;
   const now=performance.now();
   const cell=G.cell,overBoard=i=>G.px[i]>-cell&&G.px[i]<W&&G.py[i]>-cell&&G.py[i]<H;
   // Loose pieces lying on the board wait for the sharp pass, so sharp placed pieces never cover them.
-  for(const i of order)if(!moving(G.gid[i])){if(crisp&&G.placed&&overBoard(i))jobs.push(i);else if(pieceOn(ctx,i,now,true))jobs.push(i)}
+  for(const i of order)if(!moving(G.gid[i])&&!hid(i)){if(crisp&&G.placed&&overBoard(i))jobs.push(i);else if(pieceOn(ctx,i,now,true))jobs.push(i)}
   ctx.restore();
   sharpen(ctx,jobs,++drawGen);
 }
@@ -676,9 +765,9 @@ let frameId=0;
 function kick(){if(!frameId)frameId=requestAnimationFrame(()=>{frameId=0;if(G&&dirty&&!G.loading)draw();if(dirty&&G)kick()})}
 function mark(){dirty=true;kick()}
 
-function tableBottom(){return Math.min(vh*(vw>vh ? .893:.903),$('.gb').getBoundingClientRect().top)}
+function tableBottom(){const tb=$('#trayBox');return Math.min(vh*(vw>vh ? .893:.903),$('.gb').getBoundingClientRect().top,tb.hidden?1e9:tb.getBoundingClientRect().top)}
 function fitRect(x0,y0,x1,y1){const top=$('#cabin').offsetHeight+4,bot=vh-plane(0,tableBottom()-6)[1],aw=vw*(vw>vh ? .914:.878)-6,ah=Math.max(80,vh-top-bot);z=Math.min(aw/(x1-x0),ah/(y1-y0));ox=(vw-(x1-x0)*z)/2-x0*z;oy=top+(ah-(y1-y0)*z)/2-y0*z;invalidate()}
-function hit(wx,wy){const{px,py,cell,order}=G,m=cell*.32;let near=-1;for(let k=order.length-1;k>=0;k--){const i=order[k];if(wx>=px[i]-m&&wx<px[i]+cell+m&&wy>=py[i]-m&&wy<py[i]+cell+m){
+function hit(wx,wy){const{px,py,cell,order}=G,m=cell*.32;let near=-1;for(let k=order.length-1;k>=0;k--){const i=order[k];if(hid(i))continue;if(wx>=px[i]-m&&wx<px[i]+cell+m&&wy>=py[i]-m&&wy<py[i]+cell+m){
     ctx.save();ctx.resetTransform();ctx.translate(px[i]+cell/2,py[i]+cell/2);ctx.rotate(restAngle(i));path(ctx,i%G.C,i/G.C|0,-cell/2,-cell/2);const inside=ctx.isPointInPath(wx,wy);ctx.restore();
     if(inside)return i;
     if(near<0&&Math.abs(wx-px[i]-cell/2)<cell*.56&&Math.abs(wy-py[i]-cell/2)<cell*.56)near=i;
@@ -787,19 +876,22 @@ cv.addEventListener('pointerdown',e=>{
   const g=G.gid[i];settling=null;toTop(g);hearth.sound('pick');
   drag={g,wx,wy,startX:wx,startY:wy,id:e.pointerId,moved:false,since:performance.now(),slide:0,lean:0};invalidate();
 });
-cv.addEventListener('pointermove',e=>{
-  if(!drag||e.pointerId!==drag.id)return;
+cv.addEventListener('pointermove',e=>{if(drag&&e.pointerId===drag.id)dragMove(e)});
+function dragMove(e){
   const [wx,wy]=W2(e.clientX,e.clientY),dx=wx-drag.wx,dy=wy-drag.wy;
   if(performance.now()-drag.slide>90&&Math.hypot(dx,dy)*z>2){hearth.sound('slide');drag.slide=performance.now()}
   drag.lean=hearth.reduced.matches?0:.7*drag.lean+.3*Math.max(-.09,Math.min(.09,dx*z*.006));drag.wx=wx;drag.wy=wy;for(const p of G.groups.get(drag.g)){G.px[p]+=dx;G.py[p]+=dy}drag.moved=true;mark();
-});
+}
 const up=e=>{if(drag&&e.pointerId===drag.id)drop()};
 for(const type of ['pointerup','pointercancel','lostpointercapture'])cv.addEventListener(type,up);
 function drop(){const d=drag;drag=null;if(!d||!G)return;if(d.moved){
+    if(G.tray)queueMicrotask(afterTake);
     const prev=G.groups.size;
     constrainGroup(G.groups.get(d.g));
     snap(d.g);if(prev===G.groups.size){hearth.sound('drop');settling={g:d.g,time:performance.now()};mark();return changed()}changed()
   }invalidate()}
+function afterTake(){if(!G?.tray)return;sweepTray();pager();if(!boxLeft()){$('#trayBox').hidden=true;fitBoard()}
+  if(!pageOf(G.page).length&&boxLeft()){toast('Bu kutu bitti, sıradaki 100 parça geliyor.');setTimeout(()=>{if(G?.tray&&!drag&&!pageOf(G.page).length)turnPage(1,true)},650)}}
 function hud(){const p=G.placed/G.N;$('#hudPct').textContent='%'+Math.floor(p*100);$('#hudTxt').textContent=`${G.placed} / ${G.N} parça yerinde`;$('#hudBar').style.width=(p*100)+'%';$('#hudTime').textContent=fmtT(G.elapsed)}
 let toastT=0;function toast(t){const el=$('#toast');el.textContent=t;el.hidden=false;clearTimeout(toastT);toastT=setTimeout(()=>el.hidden=true,2600)}
 const setStatus=t=>$('#saveTxt').textContent=t;
@@ -807,7 +899,7 @@ const setStatus=t=>$('#saveTxt').textContent=t;
 let saving=null,pendingSave=false,saveT=0;
 function changed(){pendingSave=true;clearTimeout(saveT);saveT=setTimeout(save,2500);setStatus('Kaydedilecek…')}
 function ser(){const{px,py,gid,N}=G,pos=new Array(N*2);for(let i=0;i<N;i++){pos[2*i]=Math.round(px[i]);pos[2*i+1]=Math.round(py[i])}
-  return{id:G.id,scene:G.scene,C:G.C,R:G.R,cell:G.cell,seed:G.seed,N,pos:pos.join(','),g:Array.from(gid).join(','),placed:G.placed,elapsed:G.elapsed,done:!!G.done,updated:Date.now(),v:1}}
+  return{id:G.id,scene:G.scene,C:G.C,R:G.R,cell:G.cell,seed:G.seed,N,pos:pos.join(','),g:Array.from(gid).join(','),placed:G.placed,elapsed:G.elapsed,done:!!G.done,updated:Date.now(),v:1,...(G.tray?{tray:Array.from(G.tray).join(','),page:G.page}:{})}}
 async function save(){clearTimeout(saveT);if(!G||G.loading||!pendingSave)return;if(saving){await saving;return save()}
   pendingSave=false;const data=ser();setStatus('Kaydediliyor…');
   saving=Promise.resolve().then(()=>store.put(data)).then(()=>setStatus(store.synced?'Hesabına kaydedildi':'Bu cihaza kaydedildi'),()=>{pendingSave=true;setStatus('Kaydedilemedi, tekrar denenecek');saveT=setTimeout(save,8000)}).finally(()=>saving=null);
@@ -842,14 +934,19 @@ async function openGame(d,fresh){
   G.groups=new Map();for(let i=0;i<N;i++){const g=G.gid[i];if(g<0)continue;if(!G.groups.has(g))G.groups.set(g,[]);G.groups.get(g).push(i)}
   if(fresh){const sr=rng(G.seed^0x27d4eb2f),o=[...G.groups.keys()];for(let i=o.length-1;i>0;i--){const j=sr()*(i+1)|0;[o[i],o[j]]=[o[j],o[i]]}G.order=o.flatMap(g=>G.groups.get(g))}
   else G.order=[...G.groups.values()].flat();
+  // New big puzzles start with every piece in the box. Saves made before the box keep their table as it was.
+  G.tray=null;G.page=0;
+  if(fresh&&N>=TRAY_MIN)initTray();
+  else if(d.tray){const t=String(d.tray).split(',').map(Number);G.tray=new Int16Array(N);for(let i=0;i<N;i++)G.tray[i]=Number.isFinite(t[i])?t[i]:-1;G.page=+d.page||0;sweepTray()}
   $('#loadTxt').textContent=`${N} parça kesiliyor…`;
   if(G.atlas)for(let i=0;i<N;i++){drawPiece(i);if(i%150===149){$('#loadBar').style.width=(i/N*100)+'%';await new Promise(r=>setTimeout(r,0));if(!G||G.id!==d.id)return}}
   for(let i=0;i<N;i++)if(G.gid[i]<0){bake(i);G.placed++}
-  G.done=G.placed>=N;G.loading=false;$('#loadOv').hidden=true;hud();fitBoard();
+  G.done=G.placed>=N;G.loading=false;$('#loadOv').hidden=true;hud();renderTray();fitBoard();
   let collect=fresh||!d.pos;
   if(!collect)for(const m of G.groups.values()){
-    if(constrainGroup(m)&&m.length===1)collect=true;
+    if(!hid(m[0])&&constrainGroup(m)&&m.length===1)collect=true;
   }
+  if(G.tray&&!pageOf(G.page).length&&boxLeft())turnPage(1,true);
   if(collect)arrange(false,true);
   if(artwork)prepareDetail(G);
   setStatus(store.synced?'Hesabına kaydediliyor':'Bu cihaza kaydediliyor');
@@ -860,11 +957,11 @@ function win(){G.done=true;pendingSave=true;save();$('#winTxt').textContent=`${G
 async function closeGame(){detailWorker?.terminate();if(G&&!G.loading){pendingSave=true;await save()}
   // Phones keep canvas memory until the pixels are released. Free big layers before the next puzzle.
   if(G)for(const c of [G.atlas,G.board,G.detail,G.src])if(c instanceof HTMLCanvasElement)c.width=c.height=0;
-  fgBox=null;fctx.clearRect(0,0,fg.width,fg.height);G=null;drag=null;settling=null;$('#game').hidden=true;document.body.style.overflow='';refreshSaved()}
+  fgBox=null;fctx.clearRect(0,0,fg.width,fg.height);G=null;drag=null;settling=null;$('#trayBox').hidden=true;strip.textContent='';$('#game').hidden=true;document.body.style.overflow='';refreshSaved()}
 $('#backBtn').addEventListener('click',closeGame);$('#winBtn').addEventListener('click',closeGame);
 $('#ghostBtn').addEventListener('click',e=>{ghost=!ghost;e.currentTarget.setAttribute('aria-pressed',ghost);invalidate()});
 $('#collectBtn').onclick=()=>{if(G&&!G.loading&&!drag)arrange()};
-$('#edgeBtn').onclick=()=>{if(G&&!G.loading&&!drag)arrange(true)};
+$('#edgeBtn').onclick=()=>{if(G&&!G.loading&&!drag)G.tray?trayEdges():arrange(true)};
 
 /* ---------- Giriş / kayıt ---------- */
 let mode='in';
