@@ -26,6 +26,10 @@
 - Büyütme ve kaydırma sırasında hiç çizim yapılmıyor, sadece ekran kartı görüntüyü büyütüyor. Parmak kalkınca önce hızlı taslak, sonra net parçalar karelere bölünerek çiziliyor. Böylece ekran donmuyor
 - Görünen alanın çevresinde yüzde 15 pay bırakılıyor, kısa uzaklaştırma ya da kaydırmada boşluk görünmüyor
 
+## 21 Aralık 2026
+- iPhone (Safari altyapısı) için netlik düzeltmesi. Parça katmanları kendi GPU katmanına alındı ve piksel boyutuna göre yerleştirildi. Safari artık parçaları ekran çözünürlüğünde yeniden çizip büyütürken germiyor
+- Büyütmede her zaman yüksek kaliteli yumuşatma kullanılıyor
+
 ## Yapılacaklar
 - [ ] Firebase projesini kurup firebase-config.js dosyasını doldurmak (adımlar README içinde)
 - [ ] GitHub Pages'i açmak

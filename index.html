@@ -454,14 +454,19 @@ function rasterizeView(){
   dpr=Math.min((devicePixelRatio||1)*m*1.35,4096/Math.max(cropW,cropH),Math.sqrt(7e6/(cropW*cropH)));
   const width=Math.round(cropW*dpr),height=Math.round(cropH*dpr);
   // Keep the backing pixels through CSS perspective, without a low-res intermediate surface.
+  // Each canvas is laid out at its pixel size divided by the screen density and forced onto its own GPU layer.
+  // Safari then keeps exactly one layer pixel per canvas pixel and never needs a texture larger than the canvas,
+  // instead of repainting the pieces into the parent layer at screen resolution and stretching that when zoomed.
+  const k=devicePixelRatio||1;
   for(const c of [cv,fg]){
-    Object.assign(c.style,{position:'absolute',left:cropX+'px',top:cropY+'px',width:width+'px',height:height+'px',
-      transformOrigin:'0 0',transform:'scale('+cropW/width+','+cropH/height+')'});
+    Object.assign(c.style,{position:'absolute',left:cropX+'px',top:cropY+'px',width:width/k+'px',height:height/k+'px',
+      transformOrigin:'0 0',transform:'translateZ(0) scale('+cropW*k/width+','+cropH*k/height+')',willChange:'transform'});
     if(c.width!==width)c.width=width;
     if(c.height!==height)c.height=height;
   }
-  fgBox=null;fctx.imageSmoothingEnabled=true;fctx.imageSmoothingQuality=m>1.25?'low':'high';
-  ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality=m>1.25?'low':'high';viewChanged=true;invalidate();
+  // Safari's low quality filter is visibly soft when pieces are enlarged.
+  fgBox=null;fctx.imageSmoothingEnabled=true;fctx.imageSmoothingQuality='high';
+  ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality='high';viewChanged=true;invalidate();
 }
 // Perspective projection about the near edge. Invert the same homography for every pointer.
 let slope=0,stretch=1,settling=null;
