@@ -37,6 +37,7 @@
 - Küçük puzzle'larda dik telefonda tahta üstte, bütün parçalar altında. Yatay ekranda parçalar tahtanın iki yanında
 - Kutu şeridinde kaydırmadan en az 20 parça görünüyor. Telefonda 3 sıra × 7, bilgisayarda 2 sıra
 - Yerleştirme. Parça tam parmağın bırakıldığı yere düşüyor. Doğru yerine ekranda yaklaşık 12 piksel yakın bırakılınca yapışıyor, uzağa atılınca yerini kendiliğinden bulmuyor. Doğru yeri gösteren bir işaret yok. Parçayı tutmak için dokunma alanı genişletildi
+- Tek oda görünümü. Masa fotoğrafı masanın kendi şekline göre kesildi, sandalyeler ve diğer odanın duvarları görünmüyor. Masanın yanlarında ve arkasında şömineli oda loş ve hafif bulanık olarak devam ediyor (art/dusk_floor.webp, oda fotoğrafının alt kenarından üretildi)
 
 ## Yapılacaklar
 - [ ] Firebase projesini kurup firebase-config.js dosyasını doldurmak (adımlar README içinde)

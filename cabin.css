@@ -107,3 +107,12 @@ main{border-radius:0}
 .pager span{padding:0 12px;font-variant-numeric:tabular-nums}
 @media(max-width:700px){#trayBox{bottom:calc(max(4px,env(safe-area-inset-bottom)) + 50px);padding:4px;border-radius:18px}#trayStrip{grid-template-rows:repeat(2,70px);grid-auto-columns:70px}#trayStrip canvas{width:70px;height:70px}.pager{margin-top:3px}.pager button{min-height:34px;width:46px}}
 @media(max-height:555px){#trayBox{bottom:40px}#trayStrip{grid-template-rows:repeat(1,50px);grid-auto-columns:50px}#trayStrip canvas{width:50px;height:50px}}
+
+/* One room. The table photo is cut to the table's own outline, so its chairs and walls are gone.
+   Beside and behind the table the fireplace room continues (sofa and cabinets, softly out of focus). */
+#game{--side:64%}
+@media(max-aspect-ratio:1/1){#game{--side:35%}}
+#roomExt{position:absolute;left:0;right:0;top:var(--edge);height:calc(var(--side) - var(--edge) + 6%);z-index:-1;
+  background:url(art/dusk_floor.webp) center top / var(--room-w) calc(var(--room-h) * .9) no-repeat,#3a281e}
+#camera:before{clip-path:polygon(var(--corner) var(--edge),calc(100% - var(--corner)) var(--edge),100% var(--side),100% 100%,0 100%,0 var(--side))}
+#cabin{box-shadow:none}
