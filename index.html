@@ -431,8 +431,8 @@ function allocateTextures(art){
     G.texScale=Math.min(art.naturalWidth/W,art.naturalHeight/H);
     G.texX=(art.naturalWidth-W*G.texScale)/2;G.texY=(art.naturalHeight-H*G.texScale)/2;
   }else{
-    G.texX=G.texY=0;G.texScale=3840/W;
-    G.src=document.createElement('canvas');G.src.width=3840;G.src.height=Math.ceil(H*G.texScale);
+    G.texX=G.texY=0;const renderWidth=G.N>=900?4608:3840;G.texScale=renderWidth/W;
+    G.src=document.createElement('canvas');G.src.width=renderWidth;G.src.height=Math.ceil(H*G.texScale);
     const pen=G.src.getContext('2d');pen.scale(G.texScale,G.texScale);paint(pen,scene,W,H);
   }
   G.board=document.createElement('canvas');
@@ -501,7 +501,7 @@ function sweepTray(){if(!G.tray)return;for(let i=0;i<G.N;i++)if(G.tray[i]>=0&&(G
 const strip=$('#trayStrip');
 // Each box piece is cut from the full image at the strip's size, so it is sharp.
 function thumb(i,size){
-  const {C,cell,pad,texScale,texX,texY}=G,S=cell+2*pad,k=devicePixelRatio||1,c=document.createElement('canvas');
+  const {C,cell,pad,texScale,texX,texY}=G,S=cell+2*pad,k=Math.max(2,devicePixelRatio||1),c=document.createElement('canvas');
   c.width=c.height=Math.round(size*k);c.dataset.i=i;c.setAttribute('aria-label','Kutudaki parça');
   const t=c.getContext('2d'),col=i%C,row=i/C|0;t.imageSmoothingQuality='high';
   t.scale(c.width/S,c.width/S);t.translate(pad-col*cell,pad-row*cell);
@@ -682,7 +682,7 @@ function drawStatic(ctx){const{W,H,C,order}=G;
   ctx.globalAlpha=.115;imageRegion(ctx,0,0,W,H,0,0);ctx.restore();
   if(ghost){ctx.globalAlpha=.3;imageRegion(ctx,0,0,W,H,0,0);ctx.globalAlpha=1}
   // When zoomed past the baked board's resolution, cut placed pieces from the original image so they stay sharp.
-  const crisp=magnification>1.25&&(G.N<=100||z*magnification*(devicePixelRatio||1)>G.boardScale*1.15);
+  const crisp=magnification>1.25;
   // First a quick pass from the baked board and atlas, then sharp pieces cut from the photo.
   ctx.drawImage(G.board,0,0,W,H);
   const jobs=[];
@@ -715,7 +715,7 @@ function sharpen(ctx,jobs,gen){
     ctx.restore();
     if(jobs.length)requestAnimationFrame(run);
   };
-  const now=!viewChanged||jobs.length<=12;viewChanged=false;
+  const now=!viewChanged||jobs.length<=36;viewChanged=false;
   if(now){toWorld(ctx);ctx.save();tableClip(ctx);const t=performance.now();for(const j of jobs)sharpJob(ctx,j,t);ctx.restore()}
   else requestAnimationFrame(run);
 }
@@ -745,9 +745,9 @@ function pieceOn(ctx,i,now,quick){const{pad,S,C,atlas,px,py}=G,x=px[i],y=py[i];i
     const angle=restAngle(i)*(1-lift)+(held&&single?drag.lean*lift:0);
     const depth=Math.min(3.2,G.cell*z*.047,2.4/magnification);
     const midX=x+G.cell/2,midY=y+G.cell/2;
-    const heavy=G.N>100&&!held,want=magnification>1.25&&z*magnification*(devicePixelRatio||1)>1.1;
-    // In the quick pass big puzzles draw from the atlas only; shadows and sharp faces follow in the sharp pass.
-    const defer=!!quick&&heavy&&(want||magnification>=3),big=heavy&&(magnification<3||defer);
+    const heavy=G.N>100&&!held,want=magnification>1.25;
+    // Only defer full-size faces on legacy boards with hundreds of loose pieces.
+    const defer=!!quick&&heavy&&want&&G.order.length>250&&!G.tray,big=heavy&&(magnification<3||defer);
     if(!big){
       ctx.save();
       const pivotX=held?drag.wx:midX,pivotY=held?drag.wy:midY;
@@ -813,7 +813,15 @@ let magnification=1,offsetX=0,offsetY=0,pinch=null,pan=null;
 let rasterPending=false,wheeling=0;
 // While fingers or the wheel move, only the GPU scales the last frame. The table is redrawn once when the gesture ends.
 function scheduleRaster(){
-  if(pinch||pan||wheeling){rasterPending=true;return}
+  clearTimeout(scheduleRaster.pause);
+  if(pinch||pan||wheeling){
+    rasterPending=true;
+    // Refresh after a short pause even while the fingers are still touching the glass.
+    scheduleRaster.pause=setTimeout(()=>{
+      if(G&&!G.loading&&rasterPending){rasterPending=false;rasterizeView()}
+    },90);
+    return;
+  }
   rasterPending=false;rasterizeView();
 }
 function gestureEnded(){if(!pinch&&!pan&&!wheeling&&rasterPending)scheduleRaster()}
