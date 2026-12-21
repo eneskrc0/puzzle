@@ -580,23 +580,28 @@ strip.addEventListener('pointerdown',e=>{
 });
 function slots(wide){
   const {C,R,cell,W,H}=G,N=G.tray?Math.min(G.N,60):G.N; // box pieces wait in the strip, so the table keeps room for about 60
-  const per=wide?R:Math.ceil(C*.83),step=1.65*cell;
-  const rows=Math.ceil(N/(2*per)),span=per*step,depth=rows*step+.35*cell;
-  const points=[];
-  for(const side of [-1,1])for(let row=0;row<rows;row++)for(let col=0;col<per;col++){
-    const across=(col-(per-1)/2)*step,away=side*((row+.5)*step+.35*cell);
-    const x=wide?(side<0?0:W)+away:W/2+across;
-    const y=wide?H/2+across:(side<0?0:H)+away;
-    points.push([x-cell/2,y-cell/2]);
+  const step=1.65*cell,points=[];
+  if(wide){
+    // Wide screens: pieces in columns on both sides of the board.
+    const per=R,rows=Math.ceil(N/(2*per)),span=per*step,depth=rows*step+.35*cell;
+    for(const side of [-1,1])for(let row=0;row<rows;row++)for(let col=0;col<per;col++){
+      const across=(col-(per-1)/2)*step,away=side*((row+.5)*step+.35*cell);
+      points.push([(side<0?0:W)+away-cell/2,H/2+across-cell/2]);
+    }
+    return {points,x0:-depth,x1:W+depth,y0:Math.min(0,(H-span)/2),y1:Math.max(H,(H+span)/2)};
   }
-  return {points,width:wide?W+2*depth:Math.max(W,span),height:wide?Math.max(H,span):H+2*depth};
+  // Upright phones: the board on top, every piece in rows under it.
+  const per=Math.ceil(C*.83),rows=Math.ceil(N/per),span=per*step,depth=rows*step+.35*cell;
+  for(let row=0;row<rows;row++)for(let col=0;col<per;col++)
+    points.push([W/2+(col-(per-1)/2)*step-cell/2,H+(row+.5)*step+.35*cell-cell/2]);
+  return {points,x0:Math.min(0,(W-span)/2),x1:Math.max(W,(W+span)/2),y0:0,y1:H+depth};
 }
 function fitBoard(){
   const {W,H,cell}=G;
   // With the box, pieces wait under the table, so the board alone fills the table.
   if(G.tray&&boxLeft())return fitRect(-.45*cell,-.45*cell,W+.45*cell,H+.45*cell);
-  const {width,height}=slots(vw>vh);
-  fitRect((W-width)/2-.15*cell,(H-height)/2-.15*cell,(W+width)/2+.15*cell,(H+height)/2+.15*cell);
+  const b=slots(vw>vh);
+  fitRect(b.x0-.15*cell,b.y0-.15*cell,b.x1+.15*cell,b.y1+.15*cell);
 }
 function arrange(edges=false,initial=false){
   const {C,R,N,groups,order,gid,px,py,cell}=G;
@@ -948,6 +953,12 @@ async function openGame(d,fresh){
   // New big puzzles start with every piece in the box. Saves made before the box keep their table as it was.
   G.tray=null;G.page=0;
   if(fresh&&N>=TRAY_MIN)initTray();
+  else if(N>=TRAY_MIN&&!d.done&&!d.tray){
+    // Big puzzles saved before the box: loose single pieces go into the box, joined and placed pieces stay.
+    const loose=G.order.filter(i=>G.groups.get(G.gid[i]).length===1),mix=rng(G.seed^0x51ed270b);
+    for(let k=loose.length-1;k>0;k--){const j=mix()*(k+1)|0;[loose[k],loose[j]]=[loose[j],loose[k]]}
+    G.tray=new Int16Array(N).fill(-1);loose.forEach((i,k)=>G.tray[i]=Math.floor(k/TRAY));G.page=0;G.boxed=loose.length;
+  }
   else if(d.tray){const t=String(d.tray).split(',').map(Number);G.tray=new Int16Array(N);for(let i=0;i<N;i++)G.tray[i]=Number.isFinite(t[i])?t[i]:-1;G.page=+d.page||0;sweepTray()}
   $('#loadTxt').textContent=`${N} parça kesiliyor…`;
   if(G.atlas)for(let i=0;i<N;i++){drawPiece(i);if(i%150===149){$('#loadBar').style.width=(i/N*100)+'%';await new Promise(r=>setTimeout(r,0));if(!G||G.id!==d.id)return}}
@@ -961,6 +972,7 @@ async function openGame(d,fresh){
   if(collect)arrange(false,true);
   if(artwork)prepareDetail(G);
   setStatus(store.synced?'Hesabına kaydediliyor':'Bu cihaza kaydediliyor');
+  if(G.boxed){toast(`${G.boxed} dağınık parça alttaki kutuya alındı.`);changed();delete G.boxed}
   if(fresh){pendingSave=true;save()}else setStatus(store.synced?'Hesabına kaydedildi':'Bu cihaza kaydedildi');
   if(G.done){$('#winTxt').textContent=`${N} parça, toplam süre ${fmtT(G.elapsed)}.`;$('#winOv').hidden=false}
 }

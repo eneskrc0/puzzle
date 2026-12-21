@@ -33,6 +33,8 @@
 - Kutu şeridindeki parçalar orijinal resimden kesildiği için net. Kenarları ayır, kenar parçalarını ilk kutulara alıyor
 - Kutu sırası ve açık kutu kaydediliyor, eski kayıtlar eskisi gibi açılıyor
 - Kutu açıkken tahta masanın üst kısmını dolduracak kadar büyük gösteriliyor. Kutudaki parçalar büyütüldü (telefonda 70, bilgisayarda 80 piksel). Topla, masadaki tek parçaları kutuya geri koyuyor
+- Kutudan önce kaydedilmiş büyük puzzle'lar açılınca dağınık tek parçalar karıştırılıp kutuya alınıyor. Birleşik ve yerleşmiş parçalar yerinde kalıyor
+- Küçük puzzle'larda dik telefonda tahta üstte, bütün parçalar altında. Yatay ekranda parçalar tahtanın iki yanında
 
 ## Yapılacaklar
 - [ ] Firebase projesini kurup firebase-config.js dosyasını doldurmak (adımlar README içinde)
