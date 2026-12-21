@@ -515,8 +515,11 @@ function renderTray(){
   const box=$('#trayBox');
   if(!G?.tray||!boxLeft()){box.hidden=true;return}
   box.hidden=false;strip.textContent='';strip.scrollLeft=0;
-  const size=parseFloat(getComputedStyle(strip).gridAutoColumns)||56;
-  for(const i of pageOf(G.page))strip.append(thumb(i,size));
+  // At least 20 box pieces are visible without scrolling: 3 rows of 7 on phones, 2 wider rows elsewhere.
+  const rows=innerHeight<=555?1:innerWidth<=700?3:2,cols=Math.ceil(20/rows),gap=4;
+  const size=Math.max(44,Math.min(80,Math.floor((strip.clientWidth-6-(cols-1)*gap)/cols)));
+  Object.assign(strip.style,{gridTemplateRows:`repeat(${rows},${size}px)`,gridAutoColumns:size+'px'});
+  for(const i of pageOf(G.page)){const c=thumb(i,size);c.style.width=c.style.height=size+'px';strip.append(c)}
   pager();
 }
 function pager(){

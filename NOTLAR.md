@@ -35,6 +35,7 @@
 - Kutu açıkken tahta masanın üst kısmını dolduracak kadar büyük gösteriliyor. Kutudaki parçalar büyütüldü (telefonda 70, bilgisayarda 80 piksel). Topla, masadaki tek parçaları kutuya geri koyuyor
 - Kutudan önce kaydedilmiş büyük puzzle'lar açılınca dağınık tek parçalar karıştırılıp kutuya alınıyor. Birleşik ve yerleşmiş parçalar yerinde kalıyor
 - Küçük puzzle'larda dik telefonda tahta üstte, bütün parçalar altında. Yatay ekranda parçalar tahtanın iki yanında
+- Kutu şeridinde kaydırmadan en az 20 parça görünüyor. Telefonda 3 sıra × 7, bilgisayarda 2 sıra
 
 ## Yapılacaklar
 - [ ] Firebase projesini kurup firebase-config.js dosyasını doldurmak (adımlar README içinde)
