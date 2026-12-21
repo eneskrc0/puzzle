@@ -99,11 +99,11 @@ main{border-radius:0}
 
 /* Piece box under the table: one page of 100 pieces, arrows for the next page */
 #trayBox{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(5.2% + 34px);width:min(96vw,1180px);padding:6px 6px 5px;background:#fffdf6f2;border:1px solid #fff;border-radius:22px;box-shadow:0 4px 22px #402c1638;z-index:2}
-#trayStrip{display:grid;grid-auto-flow:column;grid-template-rows:repeat(2,64px);grid-auto-columns:64px;gap:2px 4px;overflow-x:auto;overflow-y:hidden;touch-action:pan-x;overscroll-behavior:contain;scrollbar-width:thin;padding:0 2px 3px;border-radius:15px;background:#efe6d6}
-#trayStrip canvas{width:64px;height:64px;cursor:grab;touch-action:pan-x;-webkit-user-select:none;user-select:none}
+#trayStrip{display:grid;grid-auto-flow:column;grid-template-rows:repeat(2,80px);grid-auto-columns:80px;gap:2px 4px;overflow-x:auto;overflow-y:hidden;touch-action:pan-x;overscroll-behavior:contain;scrollbar-width:thin;padding:0 2px 3px;border-radius:15px;background:#efe6d6}
+#trayStrip canvas{width:80px;height:80px;cursor:grab;touch-action:pan-x;-webkit-user-select:none;user-select:none}
 .pager{display:flex;align-items:center;justify-content:center;gap:4px;margin-top:5px;font:600 13px system-ui;color:#36362a;white-space:nowrap}
 .pager button{width:48px;min-height:38px;border-radius:20px;background:#36422f;color:#fffdf7;font-size:24px;line-height:1;padding:0}
 .pager button:disabled{opacity:.3}
 .pager span{padding:0 12px;font-variant-numeric:tabular-nums}
-@media(max-width:700px){#trayBox{bottom:calc(max(4px,env(safe-area-inset-bottom)) + 50px);padding:4px;border-radius:18px}#trayStrip{grid-template-rows:repeat(2,54px);grid-auto-columns:54px}#trayStrip canvas{width:54px;height:54px}.pager{margin-top:3px}.pager button{min-height:34px;width:46px}}
+@media(max-width:700px){#trayBox{bottom:calc(max(4px,env(safe-area-inset-bottom)) + 50px);padding:4px;border-radius:18px}#trayStrip{grid-template-rows:repeat(2,70px);grid-auto-columns:70px}#trayStrip canvas{width:70px;height:70px}.pager{margin-top:3px}.pager button{min-height:34px;width:46px}}
 @media(max-height:555px){#trayBox{bottom:40px}#trayStrip{grid-template-rows:repeat(1,50px);grid-auto-columns:50px}#trayStrip canvas{width:50px;height:50px}}

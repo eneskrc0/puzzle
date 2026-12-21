@@ -158,7 +158,7 @@ h2{font-size:clamp(24px,5vw,32px);margin-bottom:6px}
   <div class="gbar gb">
     <button id="ghostBtn" aria-pressed="false">Önizleme</button>
     <button id="edgeBtn">Kenarları ayır</button>
-    <button id="collectBtn" title="Serbest parçaları tahtanın çevresine diz">Topla</button>
+    <button id="collectBtn" title="Serbest parçaları düzenle, büyük puzzle'da kutuya geri koy">Topla</button>
     <div class="zoomTools" role="group" aria-label="Masa yakınlığı">
       <button id="zoomOut" aria-label="Uzaklaştır" disabled>−</button>
       <button id="zoomReset" title="Masanın tamamını göster" aria-label="Yakınlığı sıfırla">%100</button>
@@ -532,6 +532,14 @@ function turnPage(dir,quiet){
   renderTray();changed();
   if(!quiet)toast(`Kutu ${G.page+1} açıldı`);
 }
+function trayCollect(){
+  const free=G.order.filter(i=>!hid(i)&&G.gid[i]>=0&&G.groups.get(G.gid[i]).length===1);
+  if(!free.length){toast('Masada kutuya konacak tek parça yok.');return}
+  for(const i of free)G.tray[i]=G.page;
+  // Returned pieces go to the front of the open box.
+  const back=new Set(free);G.order=[...free,...G.order.filter(i=>!back.has(i))];
+  renderTray();invalidate();changed();toast(`${free.length} parça kutuya geri kondu.`);
+}
 function trayEdges(){
   const pages=pageTotal(),inBox=[];for(let p=0;p<pages;p++)inBox.push(...pageOf(p));
   const edges=inBox.filter(edgePiece);
@@ -584,7 +592,10 @@ function slots(wide){
   return {points,width:wide?W+2*depth:Math.max(W,span),height:wide?Math.max(H,span):H+2*depth};
 }
 function fitBoard(){
-  const {W,H,cell}=G,{width,height}=slots(vw>vh);
+  const {W,H,cell}=G;
+  // With the box, pieces wait under the table, so the board alone fills the table.
+  if(G.tray&&boxLeft())return fitRect(-.45*cell,-.45*cell,W+.45*cell,H+.45*cell);
+  const {width,height}=slots(vw>vh);
   fitRect((W-width)/2-.15*cell,(H-height)/2-.15*cell,(W+width)/2+.15*cell,(H+height)/2+.15*cell);
 }
 function arrange(edges=false,initial=false){
@@ -960,7 +971,7 @@ async function closeGame(){detailWorker?.terminate();if(G&&!G.loading){pendingSa
   fgBox=null;fctx.clearRect(0,0,fg.width,fg.height);G=null;drag=null;settling=null;$('#trayBox').hidden=true;strip.textContent='';$('#game').hidden=true;document.body.style.overflow='';refreshSaved()}
 $('#backBtn').addEventListener('click',closeGame);$('#winBtn').addEventListener('click',closeGame);
 $('#ghostBtn').addEventListener('click',e=>{ghost=!ghost;e.currentTarget.setAttribute('aria-pressed',ghost);invalidate()});
-$('#collectBtn').onclick=()=>{if(G&&!G.loading&&!drag)arrange()};
+$('#collectBtn').onclick=()=>{if(G&&!G.loading&&!drag)G.tray&&boxLeft()?trayCollect():arrange()};
 $('#edgeBtn').onclick=()=>{if(G&&!G.loading&&!drag)G.tray?trayEdges():arrange(true)};
 
 /* ---------- Giriş / kayıt ---------- */
