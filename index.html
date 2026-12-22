@@ -163,6 +163,7 @@ h2{font-size:clamp(24px,5vw,32px);margin-bottom:6px}
     <button id="lidBtn" aria-pressed="false">Kapak</button>
     <button id="edgeBtn">Kenarları ayır</button>
     <button id="collectBtn" title="Serbest parçaları düzenle, büyük puzzle'da kutuya geri koy">Topla</button>
+    <button id="hintBtn" aria-pressed="false" aria-label="İpucu"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18h6M10 21h4M8.5 15c-.3-1.6-1.2-2.4-2-3.6a6.5 6.5 0 1 1 11 0c-.8 1.2-1.7 2-2 3.6z"/></svg><b id="hintNum">3</b></button>
     <div class="zoomTools" role="group" aria-label="Masa yakınlığı">
       <button id="zoomOut" aria-label="Uzaklaştır" disabled>−</button>
       <button id="zoomReset" title="Masanın tamamını göster" aria-label="Yakınlığı sıfırla">%100</button>
@@ -457,11 +458,12 @@ function allocateTextures(art){
   }
 }
 let cropX=0,cropY=0,cropW=0,cropH=0;
-function rasterizeView(){
+// also: a second camera position to cover, so the table can glide there without empty patches.
+function rasterizeView(also){
   if(!vw||!vh)return;
   // Invert all four viewport corners to bound the visible trapezoid on the table.
   const m=magnification;
-  const corners=[0,vh].flatMap(y=>[0,vw].map(x=>plane((x-offsetX)/m,(y-offsetY)/m)));
+  const corners=[[offsetX,offsetY],...(also?[also]:[])].flatMap(([a,b])=>[0,vh].flatMap(y=>[0,vw].map(x=>plane((x-a)/m,(y-b)/m))));
   const xs=corners.map(p=>p[0]),ys=corners.map(p=>p[1]);
   const mx=m>1?(Math.max(...xs)-Math.min(...xs))*.15:0,my=m>1?(Math.max(...ys)-Math.min(...ys))*.15:0;
   cropX=Math.max(0,Math.min(...xs)-mx-8/m);cropY=Math.max(0,Math.min(...ys)-my-8/m);
@@ -632,6 +634,7 @@ strip.addEventListener('pointerdown',e=>{
   c.addEventListener('pointermove',move);c.addEventListener('pointerup',end);c.addEventListener('pointercancel',end);
 });
 function tapThumb(c){
+  if(hinting)return useHint(+c.dataset.i,c);
   const i=+c.dataset.i,flip=down(i);if(!flip&&!G.real)return;
   G.st[i]=flip?G.st[i]&3:(G.st[i]+1)&3;hearth.sound(flip?'flip':'turn');changed();
   const n=thumb(i,parseFloat(c.style.width));n.style.width=n.style.height=c.style.width;c.replaceWith(n);
@@ -639,6 +642,7 @@ function tapThumb(c){
 }
 let turn=null;
 function tapPiece(i){
+  if(hinting)return useHint(i);
   if(G.groups.get(G.gid[i])?.length!==1)return;
   const flip=down(i);if(!flip&&!G.real)return;
   G.st[i]=flip?G.st[i]&3:(G.st[i]+1)&3;hearth.sound(flip?'flip':'turn');
@@ -796,7 +800,7 @@ function draw(){dirty=false;const{S,cell}=G;
   if(turn&&now-turn.t>turn.d){const t=turn;turn=null;cacheOK=false;
     // Turned the right way on its own spot, the piece drops in.
     if(!drag&&G.gid[t.i]===t.g&&!G.st[t.i]){const n=G.placed+G.groups.size;snap(t.g);if(G.placed+G.groups.size!==n||press)changed()}}
-  if(press&&now-press.t>420)press=null;if(shine&&now-shine.t>1500)shine=null;
+  if(press&&now-press.t>(press.ring?1000:420))press=null;if(shine&&now-shine.t>1500)shine=null;
   if(!cacheOK){drawStatic(ctx);cacheOK=true}
   const sx=fg.width/cropW,sy=fg.height/cropH;
   if(fgBox){fctx.setTransform(1,0,0,1,0,0);fctx.clearRect(...fgBox);fgBox=null}
@@ -816,7 +820,10 @@ function draw(){dirty=false;const{S,cell}=G;
 function gleam(now){
   const{C,cell,W,H}=G;fgBox=[0,0,fg.width,fg.height];toWorld(fctx);fctx.save();tableClip(fctx);
   if(shine){const t=(now-shine.t)/1500,X=-W*.4+t*W*1.8;fctx.beginPath();fctx.rect(0,0,W,H);fctx.clip();const g=fctx.createLinearGradient(X-W*.22,0,X+W*.22,H*.35);g.addColorStop(0,'#fff4d800');g.addColorStop(.5,'#fff4d8a6');g.addColorStop(1,'#fff4d800');fctx.fillStyle=g;fctx.fillRect(0,0,W,H)}
-  else{const t=(now-press.t)/420,a=Math.sin(Math.PI*Math.min(1,t*1.15))**2;fctx.lineWidth=(1+2.2*(1-t))/(z*magnification);
+  else{
+    // After a hint a ring opens around the spot, so it can be found on a big board seen from afar.
+    if(press.ring){const u=Math.min(1,(now-press.t)/1000),i=press.m[0];fctx.beginPath();fctx.arc((i%C+.5)*cell,((i/C|0)+.5)*cell,cell*.75+34*(1-(1-u)**3)/(z*magnification),0,TAU);fctx.lineWidth=3*(1-u)/(z*magnification)+.01;fctx.strokeStyle='rgba(196,92,38,'+(1-u)+')';fctx.stroke()}
+    const t=Math.min(1,(now-press.t)/420),a=Math.sin(Math.PI*Math.min(1,t*1.15))**2;fctx.lineWidth=(1+2.2*(1-t))/(z*magnification);
     for(const i of press.m){const at=G.gid[i]<0?[i%C*cell,(i/C|0)*cell]:[G.px[i],G.py[i]];path(fctx,i%C,i/C|0,at[0],at[1]);fctx.fillStyle='rgba(255,246,222,'+.30*a+')';fctx.fill();fctx.strokeStyle='rgba(255,240,205,'+.75*a+')';fctx.stroke()}}
   fctx.restore();
 }
@@ -964,6 +971,7 @@ camera.addEventListener('pointerdown',e=>{
   fingers.set(e.pointerId,[e.clientX,e.clientY]);
   if(fingers.size!==2)return;
   pan=null;
+  if(drag?.auto)landHint();
   if(drag){
     const dx=drag.startX-drag.wx,dy=drag.startY-drag.wy;
     for(const i of G.groups.get(drag.g)){G.px[i]+=dx;G.py[i]+=dy}
@@ -1043,13 +1051,13 @@ function edgePan(){
   panAt=rasterAt=performance.now();
   const step=now=>{
     const v=edgeSpeed();
-    if(!v){panning=0;wheeling=0;gestureEnded();return}
+    if(!v){panning=0;wheeling=0;gestureEnded();if(G&&!G.loading)draw();return}
     const dt=Math.min(40,now-panAt);panAt=now;wheeling=1;
     setView(magnification,offsetX+v[0]*dt*.42,offsetY+v[1]*dt*.42);
     const [wx,wy]=W2(drag.mx,drag.my),dx=wx-drag.wx,dy=wy-drag.wy;
     for(const p of G.groups.get(drag.g)){G.px[p]+=dx;G.py[p]+=dy}
-    drag.wx=wx;drag.wy=wy;mark();
-    if(now-rasterAt>240){rasterAt=now;rasterPending=false;clearTimeout(scheduleRaster.pause);rasterizeView()}
+    drag.wx=wx;drag.wy=wy;draw();
+    if(now-rasterAt>130){rasterAt=now;rasterPending=false;clearTimeout(scheduleRaster.pause);rasterizeView();draw()}
     panning=requestAnimationFrame(step);
   };
   panning=requestAnimationFrame(step);
@@ -1063,14 +1071,65 @@ function backToBag(d){
 }
 const up=e=>{if(drag&&e.pointerId===drag.id)drop()};
 for(const type of ['pointerup','pointercancel','lostpointercapture'])cv.addEventListener(type,up);
-function drop(){const d=drag;drag=null;if(!d||!G)return;if(d.moved){
+function drop(){if(drag?.auto)return landHint();const d=drag;drag=null;if(!d||!G)return;if(d.moved){
     if(backToBag(d))return;
     if(G.tray)queueMicrotask(afterTake);
     const prev=G.groups.size;
     constrainGroup(G.groups.get(d.g));
     snap(d.g);if(prev===G.groups.size){hearth.sound('drop');settling={g:d.g,time:performance.now()};mark();return changed()}changed()
-  }else if(d.i!==undefined&&performance.now()-d.since<450)tapPiece(d.i);
+  }else if(d.i!==undefined&&(hinting||performance.now()-d.since<450))tapPiece(d.i);
   invalidate()}
+// Hints: the player arms the button, then picks the piece. Only that piece goes to its place.
+let hinting=false;
+const hintMax=()=>G.N>=900?5:3;
+function showHints(){const b=$('#hintBtn');$('#hintNum').textContent=G.hints;b.setAttribute('aria-pressed',hinting);b.setAttribute('aria-label',`İpucu, ${G.hints} hak kaldı`);b.classList.toggle('none',!G.hints);$('#game').classList.toggle('hinting',hinting)}
+function armHint(on){if(!G||hinting===on)return;hinting=on;showHints()}
+$('#hintBtn').onclick=()=>{
+  if(!G||G.loading||G.done||G.hold||drag)return;
+  if(!G.hints)return toast('İpucu hakkın bitti.');
+  armHint(!hinting);
+  toast(hinting?'Yerini görmek istediğin parçaya dokun.':'İpucu kapandı, hakkın duruyor.');
+};
+const W2S=(X,Y)=>{const [x,y]=toScreen(X,Y);return [x*magnification+offsetX,y*magnification+offsetY]};
+function useHint(i,thumb){
+  if(!G||drag||!G.hints||G.gid[i]<0)return;
+  const g=G.gid[i],c=G.cell,m=G.groups.get(g),X=(i%G.C+.5)*c,Y=((i/G.C|0)+.5)*c;
+  let from;
+  if(thumb){const b=thumb.getBoundingClientRect();from=[b.left+b.width/2,b.top+b.height/2];G.tray[i]=-1;
+    const [wx,wy]=W2(...from);G.px[i]=wx-c/2;G.py[i]=wy-c/2;thumb.remove();pager()}
+  else from=W2S(G.px[i]+c/2,G.py[i]+c/2);
+  G.hints--;armHint(false);showHints();
+  for(const k of m)G.st[k]=0;
+  settling=turn=press=null;toTop(g);hearth.sound('pick');
+  // If the spot is outside the view, the table slides until it shows.
+  const tb=$('#trayBox'),tr=tb.hidden?null:tb.getBoundingClientRect(),side=sideTray(),T=$('.gt').getBoundingClientRect().bottom+24,L=24,
+    R=(side&&tr?tr.left:vw)-24,Bt=Math.min($('.gb').getBoundingClientRect().top,tr&&!side?tr.top:1e9)-24,at=W2S(X,Y);
+  const fit=(v,size)=>Math.max(size*(1-magnification),Math.min(0,v));
+  const view=magnification>1&&(at[0]<L||at[0]>R||at[1]<T||at[1]>Bt)?[offsetX,offsetY,fit(offsetX+(L+R)/2-at[0],vw)-offsetX,fit(offsetY+(T+Bt)/2-at[1],vh)-offsetY]:null;
+  const to=view?[at[0]+view[2],at[1]+view[3]]:at;
+  const since=performance.now(),time=hearth.reduced.matches?1:view?1050:750;
+  const d=drag={g,wx:0,wy:0,id:-1,auto:true,i,moved:true,since,slide:0,lean:0};
+  if(view){clearTimeout(scheduleRaster.pause);rasterizeView([view[0]+view[2],view[1]+view[3]])}else invalidate();
+  const step=now=>{
+    if(drag!==d)return;
+    const t=Math.min(1,Math.max(0,(now-since)/time)),e=t*t*(3-2*t);
+    if(view){wheeling=1;setView(magnification,view[0]+view[2]*e,view[1]+view[3]*e);clearTimeout(scheduleRaster.pause)}
+    const [wx,wy]=W2(from[0]+(to[0]-from[0])*e,from[1]+(to[1]-from[1])*e),dx=wx-c/2-G.px[i],dy=wy-c/2-G.py[i];
+    for(const k of m){G.px[k]+=dx;G.py[k]+=dy}
+    d.wx=wx;d.wy=wy;draw(); // in the same frame as the camera, or the piece trails behind
+    if(t<1)requestAnimationFrame(step);else landHint();
+  };
+  requestAnimationFrame(step);
+}
+// Also called when the game closes or the screen turns off halfway, so a spent hint is never lost.
+function landHint(){
+  const d=drag;if(!d?.auto||!G)return;drag=null;if(wheeling){wheeling=0;gestureEnded()}
+  const m=G.groups.get(d.g);for(const k of m){G.px[k]=k%G.C*G.cell;G.py[k]=(k/G.C|0)*G.cell}
+  press={m:[d.i,...m.filter(k=>k!==d.i).slice(0,59)],t:performance.now(),ring:true};lock(d.g);pulse();
+  if(G.tray)queueMicrotask(afterTake);
+  if(!G.done)toast(G.hints?`Parça yerinde. ${G.hints} ipucu hakkın kaldı.`:'Parça yerinde. İpucu hakkın bitti.');
+  changed();invalidate();draw(); // resizing cleared the canvas, paint it in this same frame
+}
 function afterTake(){if(!G?.tray)return;sweepTray();pager();if(!boxLeft()){$('#trayBox').hidden=true;fitBoard()}
   if(!pageOf(G.page).length&&boxLeft()){toast('Bu torba bitti, sıradaki torba geliyor.');setTimeout(()=>{if(G?.tray&&!drag&&!pageOf(G.page).length)turnPage(1,true)},650)}}
 function hud(){const p=G.placed/G.N;$('#hudPct').textContent='%'+Math.floor(p*100);$('#hudTxt').innerHTML=`${G.placed} / ${G.N}<i> parça yerinde</i>`;$('#hudBar').style.width=(p*100)+'%';$('#hudTime').textContent=fmtT(G.elapsed)}
@@ -1080,12 +1139,12 @@ const setStatus=t=>$('#saveTxt').textContent=t;
 let saving=null,pendingSave=false,saveT=0;
 function changed(){pendingSave=true;clearTimeout(saveT);saveT=setTimeout(save,2500);setStatus('Kaydedilecek…')}
 function ser(){const{px,py,gid,N}=G,pos=new Array(N*2);for(let i=0;i<N;i++){pos[2*i]=Math.round(px[i]);pos[2*i+1]=Math.round(py[i])}
-  return{id:G.id,scene:G.scene,C:G.C,R:G.R,cell:G.cell,seed:G.seed,N,pos:pos.join(','),g:Array.from(gid).join(','),placed:G.placed,elapsed:G.elapsed,done:!!G.done,updated:Date.now(),v:1,st:Array.from(G.st).join(''),op:G.op.join(''),real:G.real,...(G.framed?{framed:G.framed}:{}),...(G.tray?{tray:Array.from(G.tray).join(','),page:G.page}:{})}}
+  return{id:G.id,scene:G.scene,C:G.C,R:G.R,cell:G.cell,seed:G.seed,N,pos:pos.join(','),g:Array.from(gid).join(','),placed:G.placed,elapsed:G.elapsed,done:!!G.done,updated:Date.now(),v:1,st:Array.from(G.st).join(''),op:G.op.join(''),real:G.real,hints:G.hints,...(G.framed?{framed:G.framed}:{}),...(G.tray?{tray:Array.from(G.tray).join(','),page:G.page}:{})}}
 async function save(){clearTimeout(saveT);if(!G||G.loading||!pendingSave)return;if(saving){await saving;return save()}
   pendingSave=false;const data=ser();setStatus('Kaydediliyor…');
   saving=Promise.resolve().then(()=>store.put(data)).then(()=>setStatus(store.synced?'Hesabına kaydedildi':'Bu cihaza kaydedildi'),()=>{pendingSave=true;setStatus('Kaydedilemedi, tekrar denenecek');saveT=setTimeout(save,8000)}).finally(()=>saving=null);
   return saving}
-document.addEventListener('visibilitychange',()=>{if(document.hidden)save()});
+document.addEventListener('visibilitychange',()=>{if(document.hidden){landHint();save()}});
 addEventListener('pagehide',()=>save());
 setInterval(()=>{if(G&&!G.loading&&!G.hold&&!G.done&&!document.hidden){G.elapsed++;$('#hudTime').textContent=fmtT(G.elapsed);if(G.elapsed%30===0)changed()}},1000);
 
@@ -1104,7 +1163,7 @@ async function openGame(d,fresh){
   }
   await new Promise(r=>setTimeout(r,30));
   const C=+d.C,R=+d.R,N=C*R,cell=+d.cell||cellFor(C),pad=Math.ceil(cell*.32)+3,S=cell+2*pad,W=C*cell,H=R*cell;
-  settling=null;G={id:d.id,scene:+d.scene||0,C,R,N,cell,pad,S,W,H,seed:+d.seed,elapsed:+d.elapsed||0,placed:0,done:false,loading:true,real:+d.real?1:0,framed:+d.framed||0,st:new Uint8Array(N),op:[1],hold:false};turn=press=shine=null;$('#lid').hidden=true;$('#lidBtn').setAttribute('aria-pressed','false');
+  settling=null;G={id:d.id,scene:+d.scene||0,C,R,N,cell,pad,S,W,H,seed:+d.seed,elapsed:+d.elapsed||0,placed:0,done:false,loading:true,real:+d.real?1:0,framed:+d.framed||0,hints:0,st:new Uint8Array(N),op:[1],hold:false};G.hints=d.hints===undefined?hintMax():Math.max(0,Math.min(hintMax(),+d.hints||0));hinting=false;showHints();turn=press=shine=null;$('#lid').hidden=true;$('#lidBtn').setAttribute('aria-pressed','false');
   const er=rng(G.seed);G.hs=new Int8Array((R-1)*C);G.hk=new Float32Array((R-1)*C);G.vs=new Int8Array(R*(C-1));G.vk=new Float32Array(R*(C-1));
   for(let i=0;i<G.hs.length;i++){G.hs[i]=er()<.5?1:-1;G.hk[i]=.85+er()*.25}
   for(let i=0;i<G.vs.length;i++){G.vs[i]=er()<.5?1:-1;G.vk[i]=.85+er()*.25}
@@ -1206,7 +1265,7 @@ function showWin(again){
 }
 $('#hangBtn').onclick=()=>{if(!G)return;G.framed=Date.now();pendingSave=true;save();showFramed(G.scene);
   $('#winOv').classList.remove('peek');$('#winHead').textContent='Şöminenin üstünde';$('#hangBtn').hidden=true;const w=$('#wall');w.hidden=false;w.classList.add('hang');hearth.sound('nail')};
-async function closeGame(){ritual.stop();$('#lid').hidden=true;strip.style.opacity='';detailWorker?.terminate();if(G&&!G.loading){pendingSave=true;await save()}
+async function closeGame(){landHint();armHint(false);ritual.stop();$('#lid').hidden=true;strip.style.opacity='';detailWorker?.terminate();if(G&&!G.loading){pendingSave=true;await save()}
   // Phones keep canvas memory until the pixels are released. Free big layers before the next puzzle.
   if(G)for(const c of [G.atlas,G.board,G.detail,G.src])if(c instanceof HTMLCanvasElement)c.width=c.height=0;
   fgBox=null;fctx.clearRect(0,0,fg.width,fg.height);G=null;drag=null;settling=null;$('#trayBox').hidden=true;strip.textContent='';$('#game').hidden=true;document.body.style.overflow='';document.body.classList.remove('playing');refreshSaved()}

@@ -69,3 +69,8 @@
 - Oturma payı parçanın %35'inden %45'ine çıktı (`snapReach`).
 - Yakınken parça ekranın kenarında tutulursa masa kayıyor (`edgePan`). Torbanın üstüne bırakılan tek parça torbaya dönüyor (`backToBag`).
 - iPhone'un metin seçme büyüteci ve Copy menüsü oyunda kapalı.
+
+## 22 Aralık 2026 · İpucu
+- Alt çubukta ampul düğmesi. 1000 ve 2000 parçada 5, diğerlerinde 3 hak (`hintMax`). Kalan hak kayıtta `hints` alanında, eski kayıtlar tam hakla başlar.
+- Düğme sadece seçme modunu açar. Dokunulan parça (`useHint`) kendi yerine uçar, birleşmiş grup birlikte gider. Hak ancak parça seçilince harcanır.
+- Hedef ekranın dışındaysa masa oraya kayar. `rasterizeView(also)` iki kamera konumunu birlikte çizer, arada boşluk kalmaz.

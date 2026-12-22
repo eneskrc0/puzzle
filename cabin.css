@@ -179,3 +179,10 @@ main{border-radius:0}
 /* While playing nothing can be selected, and the menu page behind cannot catch a long press. */
 #game,#game *{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
 body.playing>main{visibility:hidden}
+/* Hint button: a bulb and how many are left. While armed, the pieces to choose from get a warm frame. */
+#hintBtn{display:inline-flex;align-items:center;gap:4px;flex:none}
+#hintBtn b{font:650 13px system-ui;font-variant-numeric:tabular-nums}
+#hintBtn.none{opacity:.45}
+#trayStrip{transition:box-shadow .2s}
+.hinting #trayStrip{box-shadow:inset 0 0 0 2px #c45c26}
+.gb #hintBtn[aria-pressed=true]{background:#c45c26;color:#fffdf7}
