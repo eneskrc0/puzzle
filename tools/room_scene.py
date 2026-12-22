@@ -1,7 +1,7 @@
 import bpy,math,sys
 from mathutils import Vector
 SCALE=int(sys.argv[1]);SAMP=int(sys.argv[2]);OUT=sys.argv[3]
-F=1434;W=2172;CX=1086;HY=342;EYE=1.6;Y0=676;H=699
+F=1434;W=2172;CX=1086;HY=342;EYE=1.6;Y0=620;H=755
 bpy.ops.wm.read_factory_settings(use_empty=True)
 S=bpy.context.scene
 def lin(c):return tuple(((v/255)/12.92 if v/255<=.04045 else ((v/255+.055)/1.055)**2.4) for v in c)
@@ -76,11 +76,17 @@ o=link(bpy.data.objects.new('bw',me));me.materials.append(bw());o.visible_camera
 # rug under the table
 box(-1.25,2.75,1.0,5.15,0,.014,rugm(),r=.006,seg=3)
 # sofa running toward the viewer
-XR=-1.487
-box(-3.6,XR,.6,4.95,.27,.455,SOFA,r=.055,seg=10)      # seat cushion
-box(-3.6,XR-.035,.6,4.95,.07,.268,SOFA,r=.02,seg=5)
-box(-3.6,-1.572,4.88,5.12,.07,.62,SOFA,r=.05,seg=8)   # base
-for y in (4.7,3.2,1.6):box(XR-.16,XR-.11,y-.025,y+.025,0,.075,flat((.05,.03,.02),'leg',.4),r=.004)
+XR=-1.46
+tx=bpy.data.textures.new('soft','CLOUDS');tx.noise_scale=.55;tx.noise_depth=2
+for y0,y1 in ((2.72,4.52),(.5,2.70)):
+    c=box(-3.8,XR,y0,y1,.262,.452,SOFA,r=.06,seg=6)
+    m=c.modifiers.new('w','WEIGHTED_NORMAL') if False else None
+    rm=c.modifiers.new('r','REMESH');rm.mode='VOXEL';rm.voxel_size=.013;rm.use_smooth_shade=True
+    sm=c.modifiers.new('sm','SMOOTH');sm.iterations=30
+    d=c.modifiers.new('d','DISPLACE');d.texture=tx;d.strength=.045;d.mid_level=.5;d.texture_coords='GLOBAL';d.direction='Z'
+box(-3.8,XR-.03,.5,4.52,.07,.262,SOFA,r=.018,seg=5)
+box(-3.8,-1.507,4.50,4.68,.07,.80,SOFA,r=.03,seg=8)
+for y in (4.45,3.1,1.6):box(XR-.16,XR-.11,y-.025,y+.025,0,.075,flat((.05,.03,.02),'leg',.4),r=.004)
 # ---- chunky knit throw, stitch by stitch
 import random
 random.seed(5)
@@ -91,40 +97,62 @@ def woolm():
     w=N.new('ShaderNodeTexWave');w.inputs['Scale'].default_value=55;w.inputs['Distortion'].default_value=5;L.new(c.outputs[0],w.inputs[0])
     bump(N,L,n.outputs['Fac'],B,.8,.006,bump(N,L,w.outputs['Fac'],B,.5,.004));return m
 WOOL=woolm()
-bpy.ops.mesh.primitive_uv_sphere_add(segments=20,ring_count=12,radius=1);ball=bpy.context.object
-for p in ball.data.polygons:p.use_smooth=True
-ball.data.materials.append(WOOL);bm=ball.data;bpy.data.objects.remove(ball)
-def sm(a,b,x):
-    t=max(0,min(1,(x-a)/(b-a)));return t*t*(3-2*t)
-def hem(x):return 3.42+.07*math.sin(x*5.1+.6)+.035*math.sin(x*13)
+from mathutils import Matrix
+# one stitch: a plump, slightly bent length of plied yarn
+def stitch():
+    vs=[];fs=[];A,Bn=30,30
+    for a in range(A+1):
+        t=a/A*2-1;r=.0142*max(0,1-abs(t)**2.6)**.5*(1.06-.16*t)
+        for b in range(Bn):
+            th=2*math.pi*b/Bn;q=r*(1+.085*math.cos(4*th+5.5*t)+.03*math.cos(13*th+11*t))
+            vs.append((t*.034,q*math.cos(th)+.0045*math.sin(t*2.6),q*.96*math.sin(th)-.007*t*t))
+    for a in range(A):
+        for b in range(Bn):fs.append((a*Bn+b,a*Bn+(b+1)%Bn,(a+1)*Bn+(b+1)%Bn,(a+1)*Bn+b))
+    m=bpy.data.meshes.new('st');m.from_pydata(vs,[],fs)
+    for p in m.polygons:p.use_smooth=True
+    m.materials.append(WOOL);return m
+bm=stitch()
+def cl(v):return max(0,min(1,v))
+def ss(t):t=cl(t);return t*t*(3-2*t)
+def hem(x):return 3.46+.06*math.sin(x*4.3+.4)+.03*math.sin(x*11)
 def hgt(x,y):
-    e=min((y-hem(x))/.42,(x+2.82)/.25,(-1.60-x)/.2);e=max(0,min(1,e))
-    f=.045*math.sin(9*(y+.33*x)+1.3*math.sin(2.1*x))+.022*math.sin(17*(y-.2*x)+2)
-    return .462+(.105*e**.55+f*e)
-P=.050;Q=.034
-for a in range(-6,42):
-    for b in range(-4,48):
-        # braids run across the sofa, slightly slanted
-        u=-2.95+b*Q+(a%2)*.5*Q;v=3.2+a*P*.5*2
+    ex=ss((-1.60-x)/.40);up=ss((y-hem(x))/.75);dn=1-ss((y-4.46)/.24)
+    edge=ss((y-hem(x))/.10)*ss((-1.58-x)/.12)
+    v=y+.30*(x+2.4)+.05*math.sin(3.1*x)
+    f=.050*math.sin(10.5*v+.8*math.sin(1.9*x))+.026*math.sin(21*v+2.2*x+1)+.012*math.sin(7*x+9*y)
+    return .468+dn*(.158*ex*up)+edge*(.014+f*(.35+.65*ex)*(1 if y<4.40 else dn))
+P=.047;Q=.037;cnt=0
+for a in range(-14,46):
+    for b in range(0,66):
+        u=-3.85+b*Q+(a%2)*.5*Q
         for side in (-1,1):
-            x=u;y=v+side*P*.25+.16*(u+2.2)+.05*math.sin(3*u)
-            if not(-2.78<x<-1.61 and hem(x)<y<4.5):continue
-            z=hgt(x,y);e=.01
+            x=u;y=3.0+a*P+side*P*.25+.13*(u+2.2)+.045*math.sin(3*u+.5)
+            if not(-3.8<x<-1.60+.02*math.sin(y*17) and hem(x)<y<4.66):continue
+            z=hgt(x,y);e=.008
             nx=Vector((-(hgt(x+e,y)-hgt(x-e,y))/(2*e),-(hgt(x,y+e)-hgt(x,y-e))/(2*e),1)).normalized()
-            ang=side*math.radians(33)+.16+random.uniform(-.1,.1)
-            t=Vector((math.cos(ang),math.sin(ang),0));t=(t-nx*t.dot(nx)).normalized();bt=nx.cross(t)
-            from mathutils import Matrix
-            R=Matrix((t,bt,nx)).transposed().to_4x4()
-            k=random.uniform(.92,1.1)
-            o=link(bpy.data.objects.new('k',bm));o.matrix_world=Matrix.Translation((x,y,z+random.uniform(-.003,.003)))@R@Matrix.Diagonal((.0325*k,.0155*k,.0175*k,1))
-box(-2.72,-1.70,3.65,4.5,.45,.468,WOOL)
+            ang=side*math.radians(31)+.13+random.uniform(-.09,.09)
+            t=Vector((math.cos(ang),math.sin(ang),0));t=(t-nx*t.dot(nx)).normalized();t=(t+nx*.16).normalized();bt=nx.cross(t).normalized();n2=t.cross(bt)
+            k=random.uniform(.94,1.09);o=link(bpy.data.objects.new('k',bm));o.pass_index=7;cnt+=1
+            o.matrix_world=Matrix.Translation((x,y,z+random.uniform(-.0025,.0025)))@Matrix((t,bt,n2)).transposed().to_4x4()@Matrix.Rotation(random.uniform(0,6.28),4,'X')@Matrix.Diagonal((k,k*1.05,k,1))
+print('stitches',cnt)
+# cloth body under the stitches so nothing shows through
+g=[];gf=[];nxn,nyn=90,60
+for j in range(nyn+1):
+    for i in range(nxn+1):
+        x=-3.8+2.17*i/nxn;y=hem(x)+.02+(4.64-hem(x))*j/nyn;g.append((x,y,hgt(x,y)-.007))
+for j in range(nyn):
+    for i in range(nxn):q=j*(nxn+1)+i;gf.append((q,q+1,q+nxn+2,q+nxn+1))
+mm=bpy.data.meshes.new('under');mm.from_pydata(g,[],gf);mm.materials.append(WOOL)
+for p in mm.polygons:p.use_smooth=True
+uo=link(bpy.data.objects.new('under',mm));uo.pass_index=7
 # ---- lights
 def area(loc,rot,sx,sy,p,col,vis=False):
     l=bpy.data.lights.new('a','AREA');l.shape='RECTANGLE';l.size=sx;l.size_y=sy;l.energy=p;l.color=col;o=link(bpy.data.objects.new('a',l));o.location=loc;o.rotation_euler=rot;o.visible_camera=False;o.visible_glossy=vis;return o
 area((-.05,5.7,.45),(math.radians(78),0,math.pi*0),2.2,.4,38,(1,.45,.16),True)
 bpy.data.objects[-1].rotation_euler=(math.radians(-80),0,0)
-area((.6,2.6,3.0),(0,0,0),5,4.5,96,(1,.80,.62))
+area((.6,2.6,3.0),(0,0,0),5,4.5,58,(1,.80,.62))
 area((2.9,5.6,1.7),(math.radians(-55),0,0),1.6,.4,22,(1,.70,.42))
+k_=area((1.7,4.9,1.95),(0,0,0),1.1,1.1,62,(1,.84,.70));k_.rotation_euler=(Vector((-2.4,3.6,.4))-Vector((1.7,4.9,1.95))).to_track_quat('-Z','Y').to_euler()
 w=bpy.data.worlds.new('w');S.world=w;w.use_nodes=True;w.node_tree.nodes['Background'].inputs[0].default_value=(.9,.75,.62,1);w.node_tree.nodes['Background'].inputs[1].default_value=.16
 # ---- camera
 cam=bpy.data.cameras.new('c');co=link(bpy.data.objects.new('c',cam));S.camera=co;co.location=(0,0,EYE);co.rotation_euler=(math.pi/2,0,0)
@@ -132,4 +160,16 @@ cam.sensor_width=36;cam.sensor_fit='HORIZONTAL';cam.lens=F/W*36;cam.shift_y=-((Y
 S.render.engine='CYCLES';C=S.cycles;C.device='CPU';C.samples=SAMP;C.use_denoising=True;C.max_bounces=5
 S.render.resolution_x=W;S.render.resolution_y=H;S.render.resolution_percentage=SCALE
 S.view_settings.view_transform='Standard';S.render.filepath=OUT;S.render.image_settings.file_format='PNG'
+
+S.render.use_border=True;S.render.use_crop_to_border=False
+S.render.border_min_x=0;S.render.border_max_x=760/2172;S.render.border_min_y=0;S.render.border_max_y=1
 bpy.ops.render.render(write_still=True)
+# mask: throw white, everything else black
+wm=bpy.data.materials.new('w');wm.use_nodes=True;n=wm.node_tree;n.nodes.remove(n.nodes['Principled BSDF']);e=n.nodes.new('ShaderNodeEmission');n.links.new(e.outputs[0],n.nodes['Material Output'].inputs[0])
+km=bpy.data.materials.new('k');km.use_nodes=True;n=km.node_tree;n.nodes.remove(n.nodes['Principled BSDF']);e=n.nodes.new('ShaderNodeEmission');e.inputs[0].default_value=(0,0,0,1);n.links.new(e.outputs[0],n.nodes['Material Output'].inputs[0])
+for ob in S.objects:
+    if ob.type=='MESH':ob.data.materials.clear();ob.data.materials.append(wm if ob.pass_index==7 else km)
+for ob in list(S.objects):
+    if ob.type=='LIGHT':bpy.data.objects.remove(ob)
+S.world.node_tree.nodes['Background'].inputs[1].default_value=0;C.samples=24;C.use_denoising=False;C.max_bounces=0
+S.render.filepath=OUT.replace('.png','_mask.png');bpy.ops.render.render(write_still=True)

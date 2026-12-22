@@ -1022,7 +1022,7 @@ function drop(){const d=drag;drag=null;if(!d||!G)return;if(d.moved){
   invalidate()}
 function afterTake(){if(!G?.tray)return;sweepTray();pager();if(!boxLeft()){$('#trayBox').hidden=true;fitBoard()}
   if(!pageOf(G.page).length&&boxLeft()){toast('Bu torba bitti, sıradaki torba geliyor.');setTimeout(()=>{if(G?.tray&&!drag&&!pageOf(G.page).length)turnPage(1,true)},650)}}
-function hud(){const p=G.placed/G.N;$('#hudPct').textContent='%'+Math.floor(p*100);$('#hudTxt').textContent=`${G.placed} / ${G.N} parça yerinde`;$('#hudBar').style.width=(p*100)+'%';$('#hudTime').textContent=fmtT(G.elapsed)}
+function hud(){const p=G.placed/G.N;$('#hudPct').textContent='%'+Math.floor(p*100);$('#hudTxt').innerHTML=`${G.placed} / ${G.N}<i> parça yerinde</i>`;$('#hudBar').style.width=(p*100)+'%';$('#hudTime').textContent=fmtT(G.elapsed)}
 let toastT=0;function toast(t){const el=$('#toast');el.textContent=t;el.hidden=false;clearTimeout(toastT);toastT=setTimeout(()=>el.hidden=true,2600)}
 const setStatus=t=>$('#saveTxt').textContent=t;
 

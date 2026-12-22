@@ -112,17 +112,19 @@ main{border-radius:0}
    from the photo's own viewpoint and light. The table photo is cut to the table's outline and stands on it. */
 #game{--side:64%}
 @media(max-aspect-ratio:1/1){#game{--side:35%}}
-#roomExt{position:absolute;left:0;right:0;top:var(--edge);height:calc(100% - var(--edge));z-index:-1;
-  background:url(art/dusk_floor.webp) center top / var(--room-w) calc(var(--room-h) * .9) no-repeat,#8a6a48}
+/* The floor picture repeats the photo's last 8 rows (8/724) and lies under them, so no hairline opens between the two at any zoom. */
+#roomExt{position:absolute;left:0;right:0;top:calc(var(--edge) - var(--room-h) * .01105);bottom:0;z-index:-1;
+  background:url(art/dusk_floor.webp) center top / var(--room-w) calc(var(--room-h) * .91022) no-repeat,#8a6a48}
 #camera:before{clip-path:polygon(calc(var(--corner) + .35%) var(--edge),calc(99.65% - var(--corner)) var(--edge),100% calc(var(--side) + .9%),100% 100%,0 100%,0 calc(var(--side) + .9%));
   background-image:linear-gradient(#6b3a1c3d,#5a331c30),url(art/salon.webp)}
 @media(max-aspect-ratio:1/1){#camera:before{background-image:linear-gradient(#6b3a1c3d,#5a331c30),url(art/portrait.webp)}}
 /* Soft shadow the table casts on the room beside it. "to bottom right" puts the 50% line exactly on the table's side edge. */
 #camera:after{inset:auto 0;top:var(--edge);height:calc(var(--side) - var(--edge));clip-path:none;
-  background:linear-gradient(to bottom right,transparent 24%,#24150924 43%,#1e10084d 50%,transparent 50%) left/var(--corner) 100% no-repeat,
-    linear-gradient(to bottom left,transparent 24%,#24150924 43%,#1e10084d 50%,transparent 50%) right/var(--corner) 100% no-repeat}
+  background:linear-gradient(to bottom right,transparent 34%,#24150914 44%,#1e100838 49.7%,transparent 50.3%) left/var(--corner) 100% no-repeat,
+    linear-gradient(to bottom left,transparent 34%,#24150914 44%,#1e100838 49.7%,transparent 50.3%) right/var(--corner) 100% no-repeat;
+  -webkit-mask-image:linear-gradient(transparent,#000 45%);mask-image:linear-gradient(transparent,#000 45%)}
 #surface{background:linear-gradient(180deg,#5a2f1626,transparent 26%,transparent 84%,#3b241514)}
-#wood{background:radial-gradient(ellipse 34% 44% at 50% 0%,#ffb0665c,transparent)}
+#wood{background:radial-gradient(ellipse 31% 44% at 50% 0%,#ffb0665c,transparent)}
 #cabin{box-shadow:none}
 
 /* ---- Hands-on parts: box, bags, lid, frame ---- */
@@ -169,3 +171,8 @@ main{border-radius:0}
  #lid{right:auto;left:10px}
  #winOv{z-index:5}
 }
+/* The top bar stays on one line however long the numbers get. */
+.gt button,.gt .hud b,.gt .hud small{white-space:nowrap}
+.gt #backBtn{flex:none}
+@media(max-width:480px){.gt .hud small i{display:none}}
+.gt .hud small i{font-style:normal}

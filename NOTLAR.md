@@ -56,3 +56,9 @@
 - [ ] Firebase projesini kurup firebase-config.js dosyasını doldurmak (adımlar README içinde)
 - [ ] GitHub Pages'i açmak
 - [ ] Gerçek fotoğrafları seçip eklemek
+
+## 22 Aralık 2026 · Koltuk tek parça
+- Battaniye artık yarı fotoğraf yarı 3B değil. Tamamı `tools/room_scene.py` ile ilmek ilmek modellendi ve fotoğrafın üstüne serildi. Birleşme yeri yastıkların altındaki doğal kenar.
+- Koltuk minderleri iki ayrı yumuşak minder oldu, kolçakla aynı yerde bitiyor.
+- `art/dusk_floor.webp` fotoğrafın son 8 satırını tekrar ediyor ve onun altına giriyor (`#roomExt`). Büyütünce iki resim arasında çizgi açılmıyor.
+- Masa kenarındaki gölge yumuşatıldı, tırtık gitti. Üst çubuk dar ekranda tek satır.
