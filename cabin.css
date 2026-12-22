@@ -124,3 +124,48 @@ main{border-radius:0}
 #surface{background:linear-gradient(180deg,#5a2f1626,transparent 26%,transparent 84%,#3b241514)}
 #wood{background:radial-gradient(ellipse 34% 44% at 50% 0%,#ffb0665c,transparent)}
 #cabin{box-shadow:none}
+
+/* ---- Hands-on parts: box, bags, lid, frame ---- */
+#ritual{position:absolute;inset:0;z-index:6;touch-action:none;cursor:grab;background:radial-gradient(ellipse at 50% 55%,#2a160a52,#1c0e06a6);transition:opacity .17s}
+#ritual.leaving{opacity:0;pointer-events:none}#ritual:active{cursor:grabbing}
+#ritualCv{position:absolute;inset:0;width:100%;height:100%;display:block}
+#ritualHint{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(max(18px,env(safe-area-inset-bottom)) + 8px);margin:0;width:max-content;max-width:88vw;text-align:center;padding:11px 20px;border-radius:26px;background:#fffdf5f2;color:#35362f;font:550 15px/1.35 system-ui;pointer-events:none;box-shadow:0 4px 18px #1c0e0640}
+#ritualSkip{position:absolute;right:14px;top:calc(env(safe-area-inset-top) + 12px);background:#fffdf5e6;color:#35362f;border-radius:24px;min-height:42px;padding:0 18px;font:550 14px system-ui}
+.sealed{grid-row:1/-1;position:relative;padding:0;border-radius:14px;overflow:hidden;background:#d9c9ae;display:block;width:100%;height:100%}
+#trayStrip .sealed canvas{width:100%;height:100%;display:block;cursor:pointer}
+.sealed span{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);background:#fffdf5f0;color:#36362a;border-radius:20px;padding:7px 18px;font:500 13px/1.35 system-ui;white-space:nowrap;box-shadow:0 3px 12px #2c170a45}
+.sealed b{display:block;font:400 19px/1.2 Georgia,serif}
+#lid{position:absolute;z-index:4;right:12px;top:calc(env(safe-area-inset-top) + 66px);left:auto;width:min(56vw,310px);background:#f6ecd9;border-radius:6px;padding:0 0 6px;overflow:hidden;box-shadow:0 1px 0 #fff8 inset,0 5px 0 -1px #b59d7c,0 16px 34px #2a130870;touch-action:none;cursor:grab;color:#2e3028;transition:width .2s}
+#lid.big{width:min(94vw,calc((100vh - 170px)*1.45),980px)}
+#lid canvas{display:block;width:100%;height:auto;pointer-events:none}
+#lid p{display:flex;justify-content:space-between;gap:8px;margin:7px 11px 5px;font-size:13px;line-height:1.3}#lid p b{font:400 16px/1.2 Georgia,serif}#lid p span{white-space:nowrap}
+.lidTools{display:flex;flex-wrap:wrap;gap:5px;padding:0 7px}
+.lidTools button{flex:1 1 auto;min-height:38px;padding:0 10px;font:550 12px system-ui;background:#e6d9c1;color:#36362a;border-radius:18px}
+.lidTools button[aria-pressed=true]{background:#36422f;color:#fffdf7}
+.modes{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));gap:10px;max-width:640px;margin:2px 0 20px}
+.modes button{text-align:start;padding:11px 15px;border:1px solid var(--line);background:#fffdf8;border-radius:14px;line-height:1.4}
+.modes button[aria-pressed=true]{border-color:#404b37;box-shadow:0 0 0 1px #404b37;background:#eef0e4}
+.modes b{display:block;font:400 18px/1.3 Georgia,serif}.modes span{font-weight:400;font-size:13px;color:#5d5546}
+/* The finished puzzle in a mat and black frame, over the drawing that hangs there in the photo. */
+#framed,#wall .pic{background:var(--art) center/auto 82% no-repeat,linear-gradient(160deg,#efe5d3,#d8cbb5);border:solid #17130f;box-sizing:border-box}
+#framed{position:absolute;left:calc(50% - var(--room-w)*.1262);width:calc(var(--room-w)*.2532);bottom:calc(var(--room-h)*.5193);height:calc(var(--room-h)*.3390);border-width:2px;filter:brightness(.74) sepia(.16)}
+#wall{position:relative;width:min(88vw,620px,calc((100vh - 210px)*2.02));aspect-ratio:770/380;margin:0 auto 18px;background:url(art/dusk.webp) 49.9% 11.6%/282% auto no-repeat;border-radius:14px;overflow:hidden;box-shadow:0 14px 36px #2a130850}
+#wall .pic{position:absolute;left:14.55%;top:16.9%;width:71.4%;height:64.6%;border-width:clamp(4px,1vw,7px);box-shadow:0 8px 16px #1c0d0570;transform-origin:50% 0;filter:brightness(.93) sepia(.08)}
+#wall.hang .pic{animation:hang 1.5s cubic-bezier(.3,.7,.3,1) both}
+@keyframes hang{0%{opacity:0;transform:translateY(-34%) scale(1.13) rotate(-2.6deg)}45%{opacity:1;transform:translateY(0) scale(1.01) rotate(1.7deg)}66%{transform:rotate(-.9deg)}84%{transform:rotate(.4deg)}100%{transform:none}}
+.winBtns{display:flex;flex-wrap:wrap;gap:10px;justify-content:center}.winBtns .go:not(.acc){background:#fffdf5;color:#35362f}
+@media(max-height:555px){#lid{top:46px;width:min(34vw,250px)}#ritualHint{bottom:8px;padding:7px 16px;font-size:13px}.sealed span{padding:4px 14px}.sealed b{display:inline;font-size:15px;margin-right:8px}}
+/* Leave the finished picture in view on the table first. */
+#winOv.peek{background:linear-gradient(transparent 48%,#f5ecdbf2 74%);backdrop-filter:none;-webkit-backdrop-filter:none;place-items:end center;padding-bottom:calc(max(22px,env(safe-area-inset-bottom)) + 6px)}
+@media(max-height:555px){#winOv.peek{background:linear-gradient(90deg,transparent 58%,#f5ecdbf2 76%);place-items:center end}#winOv.peek>div{width:32vw}#wall{width:min(58vw,calc((100vh - 130px)*2.02));margin-bottom:8px}.ov h3{font-size:26px;margin-bottom:4px}.ov p{margin-bottom:8px}}
+/* Phone held sideways: the open bag stands at the right. */
+@media(max-height:555px) and (orientation:landscape){
+ #trayBox{left:auto;right:max(8px,env(safe-area-inset-right));transform:none;top:52px;bottom:8px;width:min(30vw,264px);display:flex;flex-direction:column;padding:5px}
+ #trayStrip{flex:1;min-height:0;grid-auto-flow:row;gap:3px;overflow-y:auto;overflow-x:hidden;touch-action:pan-y;align-content:start;padding:4px}
+ #trayStrip canvas{touch-action:pan-y}
+ .pager{margin-top:4px;gap:0;font-size:12px}.pager span{padding:0 6px;flex:1;text-align:center;white-space:normal;line-height:1.2}.pager button{width:42px;min-height:36px;flex:none}
+ .sealed span{white-space:normal;width:86%;text-align:center}.sealed b{display:block;margin:0}
+ #game:has(#trayBox:not([hidden])) .gb{left:calc((100vw - min(30vw,264px))/2)}
+ #lid{right:auto;left:10px}
+ #winOv{z-index:5}
+}

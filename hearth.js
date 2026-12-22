@@ -116,6 +116,18 @@ const hearth=(()=>{
   },true);
   function sound(action){
     if(action==='pick')voice(990,.15,.085);
+    const r=Math.random;
+    if(action==='flip'){voice(1300,.12,.05);voice(620,.2,.06,.13);resonance(210,.05,.05,.14)}
+    if(action==='turn'){voice(1500+r()*500,.09,.045);voice(760,.09,.04,.05)}
+    if(action==='sweep')for(let i=0;i<16;i++)voice(700+r()*1500,.05+r()*.07,.05+r()*.05,i*.026+r()*.02);
+    if(action==='rub')voice(520,.07,.28);
+    if(action==='lid'){voice(380,.22,.42);voice(1100,.05,.4);resonance(92,.13,.2,.05)}
+    if(action==='rustle')for(let i=0;i<22;i++)voice(2600+r()*4200,.03+r()*.09,.018+r()*.05,r()*.62);
+    if(action==='tear'){voice(2300+r()*2600,.17,.055);voice(5200,.09,.03,.012)}
+    if(action==='pour'){for(let i=0;i<14;i++)voice(2800+r()*3600,.03+r()*.05,.03,r()*.5);voice(1500,.05,1.1,.3)}
+    if(action==='land'){voice(560+r()*1300,.07+r()*.11,.022+r()*.03);resonance(190+r()*170,.035+r()*.04,.045)}
+    if(action==='shine')[392,523.25,659.25,784].forEach((f,i)=>resonance(f,.035,1.1,.13*i));
+    if(action==='nail')for(const t of [.05,.42,.78]){resonance(1650,.05,.05,t);voice(2100,.25,.03,t);resonance(150,.14,.09,t)}
     if(action==='slide')voice(920+Math.random()*300,.023,.135);
     if(action==='drop'){resonance(168,.14,.09);voice(530,.26,.11)};
     if(action==='snap'){resonance(288,.12,.074);voice(2040,.24,.046);voice(640,.33,.076,.018);resonance(171,.08,.09,.018)}

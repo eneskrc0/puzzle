@@ -43,6 +43,14 @@
 - Tek oda. Fotoğrafın altında kalan kısım (koltuğun devamı, örgü battaniye, ahşap zemin, halı) Blender ile fotoğrafın kamera açısına ve ışığına göre 3B üretildi (tools/room_scene.py, tools/room_join.py, sonuç art/dusk_floor.webp)
 - Gerçekçi şömine. Alev, 3B gaz simülasyonundan kaydedilen 96 karelik kesintisiz döngü (tools/fire.c, tools/fire_pack.py, sonuç art/fire.webp). Alevler kütüklerin arasından çıkıyor
 - Masanın rengi odanın sıcak ışığına uyduruldu, yanlarda koyu alan yok, masanın hafif bir gölgesi var
+- Gerçek puzzle hissi (ritual.js). Kapalı kutu, elle kaldırılan kapak, mühürlü şeffaf torba, parmakla yırtma, parçaların dökülmesi. Büyük puzzle'larda her 100 parça ayrı torbada
+- Torba görüntüsü art/bag.webp, Blender kumaş simülasyonundan (tools/bag.py)
+- Gerçekçi ve Rahat oyun tarzı. Gerçekçide parçalar dönük ve bir kısmı ters gelir, dokununca döner ya da yüzü açılır. Dönük ya da ters parça yerine oturmaz
+- Önizleme yerine elde tutulan kutu kapağı. Resmi tahtada göster ve Parçaları düzelt seçenekleri kapağın altında
+- Yerine oturan parça ışık yakalıyor, yeni karton, yırtma, dökülme ve kutu sesleri var
+- Biten puzzle çerçevelenip şöminenin üstüne asılıyor (kayıtta framed alanı)
+- Yatay telefonda torba sağ tarafta, tahta çok daha büyük
+- Kayıt alanları. st (parça başına 0-3 dönüş, 4 ve üstü ters), op (açılan torbalar), real (oyun tarzı). Eski kayıtlar Rahat tarzda ve torbaları açık sayılarak açılıyor
 
 ## Yapılacaklar
 - [ ] Firebase projesini kurup firebase-config.js dosyasını doldurmak (adımlar README içinde)
