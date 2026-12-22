@@ -176,3 +176,6 @@ main{border-radius:0}
 .gt #backBtn{flex:none}
 @media(max-width:480px){.gt .hud small i{display:none}}
 .gt .hud small i{font-style:normal}
+/* While playing nothing can be selected, and the menu page behind cannot catch a long press. */
+#game,#game *{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
+body.playing>main{visibility:hidden}

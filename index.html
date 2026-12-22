@@ -620,7 +620,7 @@ strip.addEventListener('pointerdown',e=>{
       const i=+c.dataset.i,[wx,wy]=W2(ev.clientX,ev.clientY);
       G.tray[i]=-1;G.px[i]=wx-G.cell/2;G.py[i]=wy-G.cell/2;c.style.visibility='hidden';
       settling=null;toTop(G.gid[i]);hearth.sound('pick');
-      drag={g:G.gid[i],wx,wy,startX:wx,startY:wy,id:ev.pointerId,moved:true,since:performance.now(),slide:0,lean:0};pager();invalidate();
+      drag={g:G.gid[i],wx,wy,startX:wx,startY:wy,id:ev.pointerId,moved:true,mx:ev.clientX,my:ev.clientY,since:performance.now(),slide:0,lean:0};pager();invalidate();
     }
   };
   const end=ev=>{
@@ -703,8 +703,10 @@ function constrainGroup(members){
   const left=(vw*(vw>vh ? .045:.061)-ox)/z,right=(tableRight()-ox)/z;
   const top=($('#cabin').offsetHeight+4-oy)/z,bottom=(plane(0,tableBottom()-6)[1]-oy)/z;
   const xs=members.map(i=>px[i]),ys=members.map(i=>py[i]);
-  const dx=Math.max(left+.31*cell-Math.min(...xs),Math.min(0,right-1.31*cell-Math.max(...xs)));
-  const dy=Math.max(top+.31*cell-Math.min(...ys),Math.min(0,bottom-1.31*cell-Math.max(...ys)));
+  // The outer rows of the board always count as inside, so an edge piece stays where it was dropped.
+  const e=.5*cell,x0=Math.min(left+.31*cell,-e),y0=Math.min(top+.31*cell,-e),x1=Math.max(right-1.31*cell,G.W-cell+e),y1=Math.max(bottom-1.31*cell,G.H-cell+e);
+  const dx=Math.max(x0-Math.min(...xs),Math.min(0,x1-Math.max(...xs)));
+  const dy=Math.max(y0-Math.min(...ys),Math.min(0,y1-Math.max(...ys)));
   for(const i of members){px[i]+=dx;py[i]+=dy}
   return Math.abs(dx)+Math.abs(dy)>.1;
 }
@@ -803,7 +805,7 @@ function draw(){dirty=false;const{S,cell}=G;
   if(m){
     let a=1e9,b=1e9,c=-1e9,d=-1e9;for(const i of m){a=Math.min(a,G.px[i]);b=Math.min(b,G.py[i]);c=Math.max(c,G.px[i]);d=Math.max(d,G.py[i])}
     const k=cell*.9+24/z+snapReach();
-    const x0=Math.max(0,Math.floor(sx*((a-k)*z+ox-cropX))),y0=Math.max(0,Math.floor(sy*((b-k-12/z)*z+oy-cropY)));
+    const x0=Math.max(0,Math.floor(sx*((a-k)*z+ox-cropX))),y0=Math.max(0,Math.floor(sy*((b-k)*z+oy-cropY)));
     const x1=Math.min(fg.width,Math.ceil(sx*((c+cell+k)*z+ox-cropX))),y1=Math.min(fg.height,Math.ceil(sy*((d+cell+k)*z+oy-cropY)));
     if(x1>x0&&y1>y0){fgBox=[x0,y0,x1-x0,y1-y0];toWorld(fctx);fctx.save();tableClip(fctx);
       for(const i of m)pieceOn(fctx,i,now);fctx.restore()}
@@ -838,16 +840,17 @@ function pieceOn(ctx,i,now,quick){const{pad,S,C,atlas,px,py}=G,x=px[i],y=py[i];i
     if(big&&(spin||back||angle)){ctx.save();ctx.translate(midX,midY);ctx.rotate(angle);ctx.translate(-midX,-midY);inner()}
     if(!big){
       ctx.save();
-      const pivotX=held?drag.wx:midX,pivotY=held?drag.wy:midY;
-      ctx.translate(pivotX,pivotY-10*lift/z);
+      // The piece in hand is drawn exactly where it will land. Only its shadow and a hair of size show that it is up.
+      const pivotX=held&&!single?drag.wx:midX,pivotY=held&&!single?drag.wy:midY,grow=single?1+.045*lift:1;
+      ctx.translate(pivotX,pivotY);
       ctx.rotate(angle);
-      ctx.scale(1+.055*lift,1+.055*lift);
+      ctx.scale(grow,grow);
       ctx.translate(-pivotX,-pivotY);
       if(single||held){
         const side=Math.min(1,Math.max(-1,((midX*z+ox)/vw-.5)*2));
         ctx.shadowColor=lift>.1?'#39291d75':'#3b2a1b85';
-        ctx.shadowOffsetY=(depth+(2+lift*14)/magnification)*dpr;
-        ctx.shadowOffsetX=side*(depth+lift*10)*dpr;
+        ctx.shadowOffsetY=(depth+(2+lift*9)/magnification)*dpr;
+        ctx.shadowOffsetX=side*(depth+lift*5/magnification)*dpr;
         ctx.shadowBlur=(1.8+lift*11)*dpr/magnification;
         ctx.save();ctx.translate(0,depth/z);inner();path(ctx,i%C,i/C|0,x,y);
         ctx.fillStyle='#8b603c';ctx.fill();ctx.restore();
@@ -880,9 +883,9 @@ function mark(){dirty=true;kick()}
 function tableBottom(){const tb=$('#trayBox');return Math.min(vh*(vw>vh ? .893:.903),$('.gb').getBoundingClientRect().top,tb.hidden||sideTray()?1e9:tb.getBoundingClientRect().top)}
 const tableRight=()=>sideTray()&&!$('#trayBox').hidden?$('#trayBox').getBoundingClientRect().left-8:vw*(vw>vh ? .955:.939);
 function fitRect(x0,y0,x1,y1){const top=$('#cabin').offsetHeight+4,bot=vh-plane(0,tableBottom()-6)[1],left=vw*(vw>vh ? .045:.061),right=tableRight(),aw=right-left-6,ah=Math.max(80,vh-top-bot);z=Math.min(aw/(x1-x0),ah/(y1-y0));ox=(left+right-(x1-x0)*z)/2-x0*z;oy=top+(ah-(y1-y0)*z)/2-y0*z;invalidate()}
-// Pieces join when within 35% of a piece, and never less than 12 screen pixels, so a careful drop always sticks.
+// Pieces join when within 45% of a piece, and never less than 12 screen pixels, so a careful drop always sticks.
 // The reach stays short so a careless drop does not find the place by itself.
-function snapReach(){return Math.max(G.cell*.35,12/(z*magnification))}
+function snapReach(){return Math.max(G.cell*.45,12/(z*magnification))}
 function hit(wx,wy){const{px,py,cell,order}=G,m=Math.max(cell*.32,10/(z*magnification));let near=-1;for(let k=order.length-1;k>=0;k--){const i=order[k];if(hid(i))continue;if(wx>=px[i]-m&&wx<px[i]+cell+m&&wy>=py[i]-m&&wy<py[i]+cell+m){
     ctx.save();ctx.resetTransform();ctx.translate(px[i]+cell/2,py[i]+cell/2);ctx.rotate(restAngle(i)+turnOf(i));if(down(i))ctx.scale(-1,1);path(ctx,i%G.C,i/G.C|0,-cell/2,-cell/2);const inside=ctx.isPointInPath(wx,wy);ctx.restore();
     if(inside)return i;
@@ -904,6 +907,11 @@ const tick=document.createElement('label');tick.style.display='none';tick.ariaHi
 function pulse(){hearth.sound('snap');try{navigator.vibrate?navigator.vibrate(12):tick.click()}catch(e){}}
 
 let drag=null;
+// iPhone starts text selection, the magnifier and the Copy menu on a long press. None of them belong in a game.
+{const game=$('#game'),free='button,a,input,label,select,textarea,#trayStrip';
+  game.addEventListener('touchstart',e=>{if(!e.target.closest(free)&&e.cancelable)e.preventDefault()},{passive:false});
+  for(const type of ['selectstart','contextmenu','dragstart'])document.addEventListener(type,e=>{if(!game.hidden)e.preventDefault()});
+  game.addEventListener('pointerdown',()=>{const s=getSelection();if(s&&s.rangeCount)s.removeAllRanges()},true)}
 // Camera gestures transform the room, table and pieces together in screen space.
 const camera=$('#camera'), fingers=new Map();
 let magnification=1,offsetX=0,offsetY=0,pinch=null,pan=null;
@@ -993,7 +1001,9 @@ for(const type of ['pointerup','pointercancel','lostpointercapture']){
 
 const W2=(sx,sy)=>{const [x,y]=plane((sx-offsetX)/magnification,(sy-offsetY)/magnification);return [(x-ox)/z,(y-oy)/z]};
 function restAngle(i){
-  return (G.N<=40||G.real)&&G.gid[i]>=0&&G.groups.get(G.gid[i])?.length===1 ? (G.real?.30:.155)*(G.N>100?.6:1)*Math.sin(i*32.42+G.seed%1000):0;
+  // Pieces tilt only while they lie about on the table. On the board they stay as they were put down.
+  const over=G.px[i]>-G.cell&&G.px[i]<G.W&&G.py[i]>-G.cell&&G.py[i]<G.H;
+  return !over&&(G.N<=40||G.real)&&G.gid[i]>=0&&G.groups.get(G.gid[i])?.length===1 ? (G.real?.30:.155)*(G.N>100?.6:1)*Math.sin(i*32.42+G.seed%1000):0;
 }
 cv.addEventListener('pointerdown',e=>{
   if(!G||G.loading||G.done||drag||pinch||pan||e.button!==0)return;
@@ -1006,14 +1016,55 @@ cv.addEventListener('pointerdown',e=>{
 });
 cv.addEventListener('pointermove',e=>{if(drag&&e.pointerId===drag.id)dragMove(e)});
 function dragMove(e){
+  drag.mx=e.clientX;drag.my=e.clientY;edgePan();
   if(!drag.moved&&Math.hypot(e.clientX-drag.cx,e.clientY-drag.cy)<7)return;   // still a tap
   const [wx,wy]=W2(e.clientX,e.clientY),dx=wx-drag.wx,dy=wy-drag.wy;
   if(performance.now()-drag.slide>90&&Math.hypot(dx,dy)*z>2){hearth.sound('slide');drag.slide=performance.now()}
   drag.lean=hearth.reduced.matches?0:.7*drag.lean+.3*Math.max(-.09,Math.min(.09,dx*z*.006));drag.wx=wx;drag.wy=wy;for(const p of G.groups.get(drag.g)){G.px[p]+=dx;G.py[p]+=dy}drag.moved=true;mark();
 }
+// While zoomed in, holding a piece near the edge of the view slides the table under it.
+let panning=0,panAt=0,rasterAt=0;
+function edgeSpeed(){
+  if(!drag?.moved||magnification<=1||drag.mx===undefined)return null;
+  const zone=30,tb=$('#trayBox'),t=tb.hidden?null:tb.getBoundingClientRect(),x=drag.mx,y=drag.my;
+  const L=0,R=sideTray()&&t?t.left:vw,T=$('.gt').getBoundingClientRect().bottom,Bt=Math.min($('.gb').getBoundingClientRect().top,t&&!sideTray()?t.top:1e9);
+  if(x>R||y>Bt)return null;   // over the bag
+  const f=d=>Math.max(0,Math.min(1,(zone-d)/zone));
+  const [a,b]=W2(L,T),[c,d]=W2(R,Bt),m=G.cell*.6;
+  let vx=0,vy=0;
+  if(a>-m)vx+=f(x-L);if(c<G.W+m)vx-=f(R-x);
+  if(b>-m)vy+=f(y-T);if(d<G.H+m)vy-=f(Bt-y);
+  // A piece just pulled out of the bag must first leave the edge before it can move the view.
+  if(!vx&&!vy){drag.free=true;return null}
+  return drag.free?[vx,vy]:null;
+}
+function edgePan(){
+  if(panning||!edgeSpeed())return;
+  panAt=rasterAt=performance.now();
+  const step=now=>{
+    const v=edgeSpeed();
+    if(!v){panning=0;wheeling=0;gestureEnded();return}
+    const dt=Math.min(40,now-panAt);panAt=now;wheeling=1;
+    setView(magnification,offsetX+v[0]*dt*.42,offsetY+v[1]*dt*.42);
+    const [wx,wy]=W2(drag.mx,drag.my),dx=wx-drag.wx,dy=wy-drag.wy;
+    for(const p of G.groups.get(drag.g)){G.px[p]+=dx;G.py[p]+=dy}
+    drag.wx=wx;drag.wy=wy;mark();
+    if(now-rasterAt>240){rasterAt=now;rasterPending=false;clearTimeout(scheduleRaster.pause);rasterizeView()}
+    panning=requestAnimationFrame(step);
+  };
+  panning=requestAnimationFrame(step);
+}
+// A single piece let go over the open bag goes back into it instead of getting lost underneath.
+function backToBag(d){
+  const m=G.groups.get(d.g),tb=$('#trayBox');if(!G.tray||m.length!==1||tb.hidden||!G.op[G.page]||d.mx===undefined)return false;
+  const t=tb.getBoundingClientRect();if(d.mx<t.left||d.mx>t.right||d.my<t.top||d.my>t.bottom)return false;
+  const at=strip.scrollLeft,top=strip.scrollTop;G.tray[m[0]]=G.page;toTop(d.g);hearth.sound('drop');
+  queueMicrotask(()=>{if(!G)return;renderTray();strip.scrollLeft=at;strip.scrollTop=top;invalidate()});changed();return true;
+}
 const up=e=>{if(drag&&e.pointerId===drag.id)drop()};
 for(const type of ['pointerup','pointercancel','lostpointercapture'])cv.addEventListener(type,up);
 function drop(){const d=drag;drag=null;if(!d||!G)return;if(d.moved){
+    if(backToBag(d))return;
     if(G.tray)queueMicrotask(afterTake);
     const prev=G.groups.size;
     constrainGroup(G.groups.get(d.g));
@@ -1039,14 +1090,14 @@ addEventListener('pagehide',()=>save());
 setInterval(()=>{if(G&&!G.loading&&!G.hold&&!G.done&&!document.hidden){G.elapsed++;$('#hudTime').textContent=fmtT(G.elapsed);if(G.elapsed%30===0)changed()}},1000);
 
 async function openGame(d,fresh){
-  $('#game').hidden=false;document.body.style.overflow='hidden';$('#winOv').hidden=true;$('#loadOv').hidden=false;$('#loadBar').style.width='0';$('#loadTxt').textContent='Resim hazırlanıyor…';
+  $('#game').hidden=false;document.body.style.overflow='hidden';document.body.classList.add('playing');$('#winOv').hidden=true;$('#loadOv').hidden=false;$('#loadBar').style.width='0';$('#loadTxt').textContent='Resim hazırlanıyor…';
   ghost=false;$('#ghostBtn').setAttribute('aria-pressed','false');resize();resetLens();
   const artwork=SCENES[+d.scene]?.[2];
   if(artwork){
     if(!artwork.getAttribute('src')){$('#loadTxt').textContent='Yüksek çözünürlüklü resim indiriliyor…';artwork.src=artwork.dataset.src}
     try{await artwork.decode()}catch{artwork.removeAttribute('src');
       $('#game').hidden=true;
-      document.body.style.overflow='';
+      document.body.style.overflow='';document.body.classList.remove('playing');
       alert('Görsel yüklenemedi. Sayfayı yenileyip tekrar dene.');
       return;
     }
@@ -1158,7 +1209,7 @@ $('#hangBtn').onclick=()=>{if(!G)return;G.framed=Date.now();pendingSave=true;sav
 async function closeGame(){ritual.stop();$('#lid').hidden=true;strip.style.opacity='';detailWorker?.terminate();if(G&&!G.loading){pendingSave=true;await save()}
   // Phones keep canvas memory until the pixels are released. Free big layers before the next puzzle.
   if(G)for(const c of [G.atlas,G.board,G.detail,G.src])if(c instanceof HTMLCanvasElement)c.width=c.height=0;
-  fgBox=null;fctx.clearRect(0,0,fg.width,fg.height);G=null;drag=null;settling=null;$('#trayBox').hidden=true;strip.textContent='';$('#game').hidden=true;document.body.style.overflow='';refreshSaved()}
+  fgBox=null;fctx.clearRect(0,0,fg.width,fg.height);G=null;drag=null;settling=null;$('#trayBox').hidden=true;strip.textContent='';$('#game').hidden=true;document.body.style.overflow='';document.body.classList.remove('playing');refreshSaved()}
 $('#backBtn').addEventListener('click',closeGame);$('#winBtn').addEventListener('click',closeGame);
 $('#ghostBtn').addEventListener('click',()=>{ghost=!ghost;lidTools();invalidate()});
 $('#collectBtn').onclick=()=>{if(G&&!G.loading&&!drag)G.tray&&boxLeft()?trayCollect():arrange()};

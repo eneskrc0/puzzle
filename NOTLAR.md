@@ -62,3 +62,10 @@
 - Koltuk minderleri iki ayrı yumuşak minder oldu, kolçakla aynı yerde bitiyor.
 - `art/dusk_floor.webp` fotoğrafın son 8 satırını tekrar ediyor ve onun altına giriyor (`#roomExt`). Büyütünce iki resim arasında çizgi açılmıyor.
 - Masa kenarındaki gölge yumuşatıldı, tırtık gitti. Üst çubuk dar ekranda tek satır.
+
+## 22 Aralık 2026 · Parça göründüğü yere düşüyor
+- Elde tutulan parça eskiden 10 piksel yukarıda çiziliyordu ve bu pay büyütmeyle çarpılıyordu (%778'de 78 piksel). Artık tam düşeceği yerde çiziliyor, havada olduğunu sadece gölgesi gösteriyor.
+- `constrainGroup` kenar parçalarını tahtanın içine itiyordu, düzeltildi. Tahtanın üstündeki parça bırakılınca yan dönmüyor (`restAngle`).
+- Oturma payı parçanın %35'inden %45'ine çıktı (`snapReach`).
+- Yakınken parça ekranın kenarında tutulursa masa kayıyor (`edgePan`). Torbanın üstüne bırakılan tek parça torbaya dönüyor (`backToBag`).
+- iPhone'un metin seçme büyüteci ve Copy menüsü oyunda kapalı.
