@@ -120,63 +120,21 @@ const hearth=(()=>{
     if(action==='drop'){resonance(168,.14,.09);voice(530,.26,.11)};
     if(action==='snap'){resonance(288,.12,.074);voice(2040,.24,.046);voice(640,.33,.076,.018);resonance(171,.08,.09,.018)}
   }
-  // A shared draft bends the upper plume. Small vortices travel from the logs to the tips.
-  const fire=document.createElement('canvas'),w=fire.width=384,h=fire.height=128;
-  const fx=fire.getContext('2d'),pixels=fx.createImageData(w,h);
+  // The flames are a recorded 3D gas simulation (tools/fire.c): 96 frames at 24 per second, looping without a jump.
+  const sheet=new Image(),FW=480,FH=144,FCOLS=8,FRAMES=96;let sheetReady=false;
+  function loadFire(){
+    if(sheet.src)return;
+    sheet.src='art/fire.webp';
+    sheet.decode().then(()=>{sheetReady=true;last=0;if(reduced.matches)flicker(performance.now())}).catch(()=>{sheet.onload=()=>{sheetReady=true}});
+  }
+  const w=FW,h=FH;
   const wood=document.querySelector('#wood');
-  const lut=Float32Array.from({length:65536},()=>Math.random()*2-1);
-  function field(x,y){
-    const i=Math.floor(x),j=Math.floor(y),a=i&255,b=(i+1)&255,c=(j&255)<<8,d=((j+1)&255)<<8;
-    let u=x-i,v=y-j;
-    u*=u*(3-2*u);v*=v*(3-2*v);
-    return (lut[c+a]*(1-u)+lut[c+b]*u)*(1-v)+(lut[d+a]*(1-u)+lut[d+b]*u)*v;
+  const lut=Float32Array.from({length:512},()=>Math.random()*2-1);
+  function field(x,k){
+    const i=Math.floor(x),u=x-i,e=u*u*(3-2*u);
+    return lut[(i+k*37)&511]*(1-e)+lut[(i+1+k*37)&511]*e;
   }
-  const clamp=x=>x<0?0:x>1?1:x;
-  const roots=[.24,.31,.352,.415,.46,.502,.547,.593,.637,.696,.755];
-  const lengths=[.29,.4,.61,.36,.77,.52,.68,.39,.56,.43,.23];
-  const heights=new Float32Array(w),base=new Float32Array(w);
-  const palette=new Uint8ClampedArray(256*4);
-  for(let k=0;k<256;k++){
-    const v=k/255;
-    palette.set([255,55+230*v**.75,5+202*v**2.7,255*clamp(v*3.7)],4*k);
-  }
-  for(let x=0;x<w;x++)base[x]=.774+.036*Math.cos(x*.074)+.017*Math.sin(x*.14);
-  const sparks=Array.from({length:19},()=>({birth:-100,life:1}));
-  function burn(time){
-    const data=pixels.data;
-    heights.fill(0);
-    for(let i=0;i<roots.length;i++){
-      const strength=lengths[i]*(.86+.38*field(i*7.7,time*3.1)+.19*field(i*13.6,time*7.8));
-      const center=w*(roots[i]+.007*Math.sin(time*4+i));
-      const radius=8+lengths[i]*17;
-      for(let x=Math.floor(center-radius);x<=center+radius;x++){
-        const q=(x-center)/radius;
-        heights[x]=Math.max(heights[x],strength*(1-Math.abs(q)));
-      }
-    }
-    data.fill(0);
-    for(let y=5;y<h*.84;y++){
-      const rise=Math.max(0,.78-y/h),past=time-rise*.39;
-      const draft=36*Math.sin(past*2.65)+11*Math.sin(past*4.31+.65)+10*field(3,past*1.7);
-      const lift=y*.035+time*4.1;
-      for(let x=40;x<w-40;x++){
-        const dy=base[x]-y/h;
-        if(dy<-.045)continue;
-        const curl=field(x*.032,lift);
-        const fine=field(x*.073+curl,y*.072+time*7.1);
-        const u=x-rise*(draft+25*curl+9*fine);
-        const j=Math.floor(u);
-        const hot=heights[j]+(heights[j+1]-heights[j])*(u-j);
-        if(!(hot>0))continue;
-        const heat=hot-dy+.135*curl+.08*fine+.045*field(x*.15,y*.14+time*11);
-        const v=clamp(heat*1.45)*clamp((dy+.045)*23)*clamp((y-5)*.08);
-        if(v<=0)continue;
-        const p=(y*w+x)*4,k=(v*255|0)*4;
-        data[p]=255;data[p+1]=palette[k+1];data[p+2]=palette[k+2];data[p+3]=palette[k+3];
-      }
-    }
-    fx.putImageData(pixels,0,0);
-  }
+  const sparks=Array.from({length:14},()=>({birth:-100,life:1}));
   function flicker(t){
     if(!active||document.hidden)return;
     if(!reduced.matches)frame=requestAnimationFrame(flicker);
@@ -187,25 +145,31 @@ const hearth=(()=>{
     wood.style.opacity=intensity;
     const rect=flame.getBoundingClientRect();
     if(rect.bottom<0||rect.top>innerHeight||rect.right<0||rect.left>innerWidth)return;
-    burn(time);
     ctx.setTransform(flame.width/w,0,0,flame.height/h,0,0);
     ctx.clearRect(0,0,w,h);
-    ctx.globalCompositeOperation='screen';
-    const light=ctx.createRadialGradient(192,97,6,192,97,161);
-    light.addColorStop(0,'rgba(255,96,10,'+intensity+')');
-    light.addColorStop(.65,'rgba(238,61,4,.12)');light.addColorStop(1,'transparent');
+    ctx.globalCompositeOperation='source-over';
+    // Firelight on the bricks and glowing coals.
+    let light=ctx.createRadialGradient(w/2,h*.74,8,w/2,h*.74,w*.46);
+    light.addColorStop(0,'rgba(255,120,34,'+intensity*.42+')');
+    light.addColorStop(.5,'rgba(240,88,20,'+intensity*.17+')');light.addColorStop(1,'rgba(230,70,10,0)');
     ctx.fillStyle=light;ctx.fillRect(0,0,w,h);
-    ctx.drawImage(fire,0,0);
+    if(sheetReady){
+      const f=Math.floor(time*24)%FRAMES;
+      ctx.imageSmoothingQuality='high';
+      ctx.drawImage(sheet,(f%FCOLS)*FW,Math.floor(f/FCOLS)*FH,FW,FH,0,0,w,h);
+    }
+    if(reduced.matches)return;
+    ctx.globalCompositeOperation='lighter';
     for(const s of sparks){
       if(time>s.birth+s.life){
-        s.birth=time+Math.random()*2.8;s.life=.45+Math.random()*.7;
-        s.x=103+Math.random()*179;s.speed=47+Math.random()*64;s.phase=Math.random()*6.28;
+        s.birth=time+Math.random()*4;s.life=.6+Math.random()*.9;
+        s.x=165+Math.random()*150;s.speed=52+Math.random()*60;s.phase=Math.random()*6.28;
       }
       const age=time-s.birth;
       if(age<0)continue;
-      const f=age/s.life;
-      const x=s.x+f*(14*Math.sin(time*2.65)+6*Math.sin(time*9+s.phase));
-      ctx.fillStyle='rgba(255,194,83,'+(1-f)+')';ctx.fillRect(x,99-age*s.speed,1,1.3+f*2);
+      const f=age/s.life,x=s.x+f*(12*Math.sin(time*1.9+s.phase)+5*Math.sin(time*7+s.phase));
+      ctx.fillStyle='rgba(255,'+(190-90*f|0)+',80,'+(1-f)*.9+')';
+      ctx.beginPath();ctx.arc(x,104-age*s.speed,.75-.35*f,0,6.29);ctx.fill();
     }
   }
   function update(){sync();cancelAnimationFrame(frame);flicker(performance.now())}
@@ -213,6 +177,6 @@ const hearth=(()=>{
   reduced.addEventListener?.('change',update);
   // Unlock audio inside the initiating tap even when a saved game loads asynchronously.
   document.addEventListener('click',e=>{if(e.target.closest('#startBtn,[data-open]')){active=true;sync()}},true);
-  new MutationObserver(()=>{active=!room.hidden;update()}).observe(room,{attributes:true,attributeFilter:['hidden']});
+  new MutationObserver(()=>{active=!room.hidden;if(active)loadFire();update()}).observe(room,{attributes:true,attributeFilter:['hidden']});
   return {sound,reduced};
 })();
