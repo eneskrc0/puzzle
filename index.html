@@ -23,6 +23,7 @@ button:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
 </style>
 </head>
 <body>
+<script src="phone.js"></script>
 
 <style>
 .top{max-width:1240px;margin:auto;padding:calc(env(safe-area-inset-top) + 28px) 16px 28px;color:#fff;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:16px;align-items:end}
@@ -40,7 +41,7 @@ button:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
   <div>
     <h1>Puzzle Masası</h1>
     <p>Şöminenin başında bir yapboz seç. 30 parçayla başla, istersen 2000 parçaya kadar çık. Parçaları sürükle, uyanlar kendiliğinden yapışır. Nerede bıraktıysan oradan devam edersin.</p>
-    <div class="acctRow"><div class="acct"><span class="dot" id="acctDot"></span><span id="acctTxt">Hesap kontrol ediliyor…</span></div><button id="acctBtn" class="lo" hidden></button></div>
+    <div class="acctRow"><div class="acct"><span class="dot" id="acctDot"></span><span id="acctTxt">Hesap kontrol ediliyor…</span></div><button id="acctBtn" class="lo" hidden></button><button id="phoneOn" class="lo" hidden>Telefonda gör</button></div>
   </div>
   <div class="hero"><img id="heroImg" alt=""></div>
 </header>
@@ -176,6 +177,7 @@ h2{font-size:clamp(24px,5vw,32px);margin-bottom:6px}
 </style>
 <link rel="stylesheet" href="cabin.css">
 <link rel="stylesheet" href="duel.css">
+<link rel="stylesheet" href="phone.css">
 <div id="game" hidden>
   <div id="camera"><div id="roomExt" aria-hidden="true"></div><div id="cabin"><div id="framed" hidden></div><canvas id="firelight" width="960" height="288" aria-hidden="true"></canvas></div><div id="wood"></div><div id="surface"></div><div id="planeLayer" style="position:absolute;inset:0;transform-origin:50% 100%"><canvas id="cv"></canvas></div></div>
   <div class="gbar gt">
@@ -401,7 +403,7 @@ const store={user:null,
   get synced(){return !!(cdb||this.user)},
   async list(){if(cdb){const s=await cdb.collection(cpath()).get();return s.docs.map(d=>{const v=d.data();return{...v,id:v.id||d.id}})}if(this.user){const s=await fb.getDocs(userCol());return s.docs.map(d=>({...d.data(),id:d.id}))}return local.list()},
   async get(id){if(cdb){const s=await cdb.doc(cpath(id)).get();return s.exists?{...s.data(),id}:null}if(this.user){const s=await fb.getDoc(fb.doc(userCol(),id));return s.exists()?{...s.data(),id}:null}return local.get(id)},
-  async put(d){if(cdb)return cdb.doc(cpath(d.id)).set(d);if(this.user)return fb.setDoc(fb.doc(userCol(),d.id),d);local.put(d)},
+  async put(d){if(cdb)return cdb.doc(cpath(d.id)).set(phone.plain(d));if(this.user)return fb.setDoc(fb.doc(userCol(),d.id),d);local.put(d)},
   async del(id){if(cdb)return cdb.doc(cpath(id)).delete();if(this.user)return fb.deleteDoc(fb.doc(userCol(),id));local.del(id)}
 };
 const timeout=(p,ms)=>Promise.race([p,new Promise(r=>setTimeout(()=>r(null),ms))]);
@@ -1365,9 +1367,9 @@ async function onUser(u){store.user=u||null;if(u)guest=false;view();if(u)await m
 /* ---------- Başlangıç ---------- */
 async function init(){
   duel.setup({thumbs,paint:(x,k,W,H)=>paint(x,k,W,H),pulse:buzz,save:d=>store.put(d)});
-  for(let k=0;k<10&&!window.claude?.use;k++)await new Promise(r=>setTimeout(r,100));
-  if(window.claude?.use){
-    try{const[db,user]=await Promise.all([timeout(window.claude.use('db'),10000),timeout(window.claude.use('user'),10000)]);
+  for(let k=0;k<10&&!phone.claude()?.use;k++)await new Promise(r=>setTimeout(r,100));
+  if(phone.claude()?.use){
+    try{const[db,user]=await Promise.all([timeout(phone.claude().use('db'),10000),timeout(phone.claude().use('user'),10000)]);
       const uid=db&&user&&await timeout(user.id(),8000);
       if(uid){cdb=db;cuid=uid;view();return refreshSaved()}}catch(e){}
   }
@@ -1383,7 +1385,8 @@ async function init(){
   }
   noAuth=true;view();refreshSaved();
 }
-init();
+// While the phone frame is showing, the game runs inside it and this outer page stays idle.
+phone.outer?phone.show(init):init();
 }
 </script>
 </body>

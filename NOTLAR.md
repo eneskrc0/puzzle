@@ -84,3 +84,4 @@
 - Arkadaş modu Claude'un `room` özelliğini kullanır (`duel-<kod>` odası). Her oyuncu kendi durumunu presence ile paylaşır, kayıt tutulmaz. GitHub Pages sürümünde çalışmaz.
 - Skor `duel` kaydında durur (`store`), puzzle listesine karışmaz.
 - Kare yetişmezse çözünürlük kendiliğinden düşer (`quality`).
+- Bilgisayarda oyun iPhone 13 çerçevesinin içinde açılır (`phone.js`, `phone.css`, iç ekran 390 × 844). İçerideki sayfa kayıt ve oda için dış sayfanın Claude bağlantısını kullanır. İç ekran 9 saniyede açılmazsa normal geniş sayfaya döner. Telefonda hiç devreye girmez.

@@ -183,14 +183,14 @@ function warn(){const r=M.rival;if(!M.warned&&r.count/M.N>=.85&&M.count<M.N){M.w
 let room=null,net=null,nick='';try{nick=localStorage.getItem('duel-nick')||''}catch{}
 const HEX=d=>{let s='';for(let i=0;i<d.length;i+=4)s+=((d[i]|0)|(d[i+1]|0)<<1|(d[i+2]|0)<<2|(d[i+3]|0)<<3).toString(16);return s};
 const state=()=>M&&M.mode==='friend'?{r:M.round,b:HEX(M.done),s:M.score,c:M.combo,l:M.lines,a:M.sent,f:M.finish||0}:null;
-function sync(){if(net&&M?.mode==='friend')net.presence({st:state()}).catch(()=>{})}
+function sync(){if(net&&M?.mode==='friend')net.presence(phone.plain({st:state()})).catch(()=>{})}
 async function connect(code,isHost){
   note('Bağlanılıyor…');
-  try{room=room||await Promise.race([window.claude?.use?.('room')??null,new Promise(r=>setTimeout(()=>r(null),12000))])}catch{room=null}
+  try{room=room||await Promise.race([phone.claude()?.use?.('room')??null,new Promise(r=>setTimeout(()=>r(null),12000))])}catch{room=null}
   if(!room){note('Arkadaşla oynamak sadece Claude uygulamasının içinde çalışıyor. Orada giriş yaptığından emin ol.');return}
   try{await leave();net=await room.join('duel-'+code)}catch{net=null;note('Odaya bağlanılamadı. Biraz sonra tekrar dene.');return}
   net.code=code;net.isHost=isHost;net.round=0;net.peer=null;const mine=net;
-  await net.presence({host:isHost,nick:nick||'Oyuncu'}).catch(()=>{});
+  await net.presence(phone.plain({host:isHost,nick:nick||'Oyuncu'})).catch(()=>{});
   net.onPeers(ch=>{if(net===mine)peers(ch.peers)},()=>{if(net===mine){net=null;note('Bağlantı koptu.');lobby()}});lobby();
 }
 async function leave(){if(net){const n=net;net=null;try{await n.leave()}catch{}}}
@@ -201,7 +201,7 @@ function peers(list){
     if(net.peer&&M?.mode==='friend'&&M.phase==='play'){const gone=net.peer;after(5000,()=>{if(net&&!net.peers().some(p=>p.peer===gone)){toast('Rakibin ayrıldı');finish(true,true)}});return}
     him=net.isHost?others.find(p=>!p.presence.host):others.find(p=>p.presence.host===true);
     if(him&&!net.isHost&&typeof him.presence.opp==='string'&&me&&him.presence.opp!==me.peer){net.full=true;him=null}else net.full=false;
-    const id=him?him.peer:null;if(him)named(him);if(id!==net.peer){net.peer=id;if(net.isHost)net.presence({opp:id}).catch(()=>{});if(id&&$('#duel').hidden){duelSound.unlock();snd('gift')}lobby()}
+    const id=him?him.peer:null;if(him)named(him);if(id!==net.peer){net.peer=id;if(net.isHost)net.presence(phone.plain({opp:id})).catch(()=>{});if(id&&$('#duel').hidden){duelSound.unlock();snd('gift')}lobby()}
   }
   if(!him){lobby();return}
   const p=him.presence,was=net.nick;named(him);if(was!==net.nick&&root.hidden)lobby();
@@ -216,7 +216,7 @@ function peers(list){
     if(+s.f>0&&!M.over){if(!M.finish||+s.f<M.finish)finish(false)}
   }else if(!him)lobby();
 }
-function hostStart(){if(!net?.isHost||!net.peer)return;const cfg={r:++net.round,n:pick.size,p:pickArt(),seed:Math.random()*2**31|0};net.presence({cfg}).catch(()=>{});start({mode:'friend',size:cfg.n,art:cfg.p,seed:cfg.seed,round:cfg.r})}
+function hostStart(){if(!net?.isHost||!net.peer)return;const cfg={r:++net.round,n:pick.size,p:pickArt(),seed:Math.random()*2**31|0};net.presence(phone.plain({cfg})).catch(()=>{});start({mode:'friend',size:cfg.n,art:cfg.p,seed:cfg.seed,round:cfg.r})}
 
 /* ---------- Match ---------- */
 function clear(){for(const t of timers)clearTimeout(t);timers=[];parts=[];texts=[];pops=[];beams=[];flies=[];drag=null;armed=false;shake=flash=miniShake=0}
@@ -347,7 +347,7 @@ $('#duelMag').onclick=()=>{if(!M||M.phase!=='play'||!M.magnets)return;armed=!arm
 let sure=0;$('#duelExit').onclick=()=>{if(!M||M.phase==='end'||now()-sure<2500){if(net&&M?.mode==='friend')leave();exit();return}sure=now();toast('Çıkmak için bir daha dokun')};
 const paintSound=()=>{const b=$('#duelSnd');b.setAttribute('aria-pressed',duelSound.on);b.setAttribute('aria-label',duelSound.on?'Sesi kapat':'Sesi aç');b.classList.toggle('off',!duelSound.on)};
 $('#duelSnd').onclick=()=>{duelSound.unlock();duelSound.toggle();paintSound()};
-$('#duelAgain').onclick=()=>{duelSound.unlock();if(!M)return;const o=M.opt;if(o.mode==='friend'){if(net?.isHost&&net.peer)hostStart();else if(net?.peer){net.presence({again:net.round}).catch(()=>{});$('#duelWait').textContent='Rakibinin başlatması bekleniyor'}else{exit();note('Rakibin ayrılmış.')}return}start({...o,art:pickArt(o.art),seed:Math.random()*2**31|0})};
+$('#duelAgain').onclick=()=>{duelSound.unlock();if(!M)return;const o=M.opt;if(o.mode==='friend'){if(net?.isHost&&net.peer)hostStart();else if(net?.peer){net.presence(phone.plain({again:net.round})).catch(()=>{});$('#duelWait').textContent='Rakibinin başlatması bekleniyor'}else{exit();note('Rakibin ayrılmış.')}return}start({...o,art:pickArt(o.art),seed:Math.random()*2**31|0})};
 $('#duelBack').onclick=()=>exit();
 $('#duelResume').onclick=()=>{if(!M)return;duelSound.unlock();resume()};
 function resume(){const gap=now()-M.stop;M.paused+=gap;M.comboT+=gap;M.rival.at+=gap;for(const i of M.ice)if(i)i.until+=gap;M.stop=0;$('#duelPause').hidden=true;duelSound.music(true)}
@@ -372,7 +372,7 @@ function lobby(){
 $('#duelSide').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset;
   if(d.l){pick.level=+d.l;pick.friend=false;note('');leave()}else if(d.f){pick.friend=true;note('')}else if(d.n)pick.size=+d.n;else if(d.a)pick.art=+d.a;else return;keep();lobby()});
 $('#duelGo').onclick=()=>{duelSound.unlock();if(pick.friend)hostStart();else start({mode:'bot',level:pick.level,size:pick.size,art:pickArt(),seed:Math.random()*2**31|0})};
-const nickIn=$('#duelNick');nickIn.value=nick;nickIn.oninput=()=>{nick=nickIn.value.trim().slice(0,14);try{localStorage.setItem('duel-nick',nick)}catch{}net?.presence({nick:nick||'Oyuncu'}).catch(()=>{})};
+const nickIn=$('#duelNick');nickIn.value=nick;nickIn.oninput=()=>{nick=nickIn.value.trim().slice(0,14);try{localStorage.setItem('duel-nick',nick)}catch{}net?.presence(phone.plain({nick:nick||'Oyuncu'})).catch(()=>{})};
 $('#duelHost').onclick=()=>{duelSound.unlock();connect(String(1000+Math.random()*9000|0),true)};
 $('#duelJoin').onclick=()=>{duelSound.unlock();const c=$('#duelCodeIn').value.replace(/\D/g,'');if(c.length!==4){note('Arkadaşının 4 haneli kodunu yaz.');$('#duelCodeIn').focus();return}connect(c,false)};
 $('#duelLeave').onclick=()=>{leave();note('');lobby()};

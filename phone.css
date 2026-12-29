@@ -1,0 +1,20 @@
+/* iPhone 13 around the game, on computers only. Sizes are the phone's own points: 390 x 844. */
+body.phoned{overflow:hidden;height:100vh}
+body.phoned>:not(#phoneStage){visibility:hidden}
+#phoneStage{position:fixed;inset:0;z-index:50;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;background:radial-gradient(80% 70% at 50% 42%,#f6eedf,#dfd1b8)}
+#phoneFit{width:calc(426px*var(--k,1));height:calc(872px*var(--k,1));flex:none}
+#phoneBody{position:relative;width:418px;height:872px;margin-left:4px;transform:scale(var(--k,1));transform-origin:0 0;border-radius:61px;background:#05070a;box-shadow:0 0 0 3px #27313f,0 0 0 4.5px #55637a,0 34px 60px -14px #3d2c1470,0 8px 18px #3d2c1433}
+#phoneBody .k{position:absolute;width:4px;background:#344052;border-radius:2px}
+.k1{left:-7px;top:118px;height:32px}.k2{left:-7px;top:178px;height:62px}.k3{left:-7px;top:254px;height:62px}.k4{right:-7px;top:196px;height:98px}
+#phoneScreen{position:absolute;inset:14px;border-radius:47px;overflow:hidden;display:flex;flex-direction:column;background:#f4ede1;color:#1d1d1b;transition:background .3s,color .3s;isolation:isolate}
+#phoneScreen[data-look=duel]{background:#0d3a48;color:#fff}#phoneScreen[data-look=chill]{background:#4a3a2c;color:#fff}
+#phoneBar{height:47px;flex:none;display:flex;justify-content:space-between;align-items:center;padding:5px 25px 0 37px;position:relative}
+#phoneBar time{font:600 17px/1 system-ui,sans-serif;letter-spacing:-.01em}
+#phoneBar .notch{position:absolute;left:50%;top:0;width:162px;height:33px;margin-left:-81px;background:#05070a;border-radius:0 0 20px 20px}
+#phoneBar .notch:before{content:"";position:absolute;left:50%;top:7px;width:46px;height:5px;margin-left:-23px;border-radius:4px;background:#1b2028}
+#phoneBar .notch:after{content:"";position:absolute;right:36px;top:12px;width:10px;height:10px;border-radius:50%;background:radial-gradient(#27406b,#0d1420 65%)}
+#phoneScreen iframe{flex:1;width:390px;border:0;display:block;min-height:0}
+#phoneHome{height:21px;flex:none;display:grid;place-items:center}#phoneHome i{width:134px;height:5px;border-radius:5px;background:currentColor}
+#phoneOff{min-height:44px;border-radius:22px;padding:0 20px;background:#fffdf8;color:#36362a;font-weight:600}
+/* No desktop scroll bar inside the phone */
+.in-phone,.in-phone *{scrollbar-width:none}.in-phone ::-webkit-scrollbar,.in-phone::-webkit-scrollbar{display:none}
