@@ -36,7 +36,7 @@ function cut(C,R,seed){
     const id=blocks.length,cells=[best];own[best]=id;const size=want();
     while(cells.length<size){
       const c0=cells.map(i=>i%C),r0=cells.map(i=>i/C|0),opts=[...new Set(cells.flatMap(open))].filter(j=>{const c=j%C,r=j/C|0;return Math.max(...c0,c)-Math.min(...c0,c)<4&&Math.max(...r0,r)-Math.min(...r0,r)<3});
-      if(!opts.length)break;opts.sort((a,b)=>open(a).length-open(b).length+(rand()-.5)*1.6);own[opts[0]]=id;cells.push(opts[0]);
+      if(!opts.length)break;const keys=new Map(opts.map(i=>[i,open(i).length+rand()*.8]));opts.sort((a,b)=>keys.get(a)-keys.get(b)||a-b);own[opts[0]]=id;cells.push(opts[0]);
     }
     if(cells.length===1){const j=near(best).find(j=>own[j]>=0&&own[j]!==id&&blocks[own[j]].length<5);if(j!==undefined){own[best]=own[j];blocks[own[j]].push(best);left--;continue}}
     blocks.push(cells);left-=cells.length;
@@ -193,14 +193,32 @@ const HEX=d=>{let s='';for(let i=0;i<d.length;i+=4)s+=((d[i]|0)|(d[i+1]|0)<<1|(d
 const state=()=>M&&M.mode==='friend'?{r:M.round,b:HEX(M.done),s:M.score,c:M.combo,l:M.lines,a:M.sent,f:M.finish||0}:null;
 function sync(){if(net&&M?.mode==='friend')net.presence(phone.plain({st:state()})).catch(()=>{})}
 async function getRoom(){try{room=room||await Promise.race([Promise.resolve(host.room?.()??null),new Promise(r=>setTimeout(()=>r(null),12000))])}catch{room=null}return room}
+let joiningFriend=false;
 async function connect(code,isHost,ranked=null){
-  if(host.gate?.()){note('Arkadaşınla oynamak için önce giriş yap.');return}
-  if(!ranked)note('Bağlanılıyor…');await getRoom();
-  if(!room){note(host.why?.()||'Bağlanılamadı.');return}
-  try{await leave();net=await room.join('duel-'+code)}catch{net=null;note('Odaya bağlanılamadı. Biraz sonra tekrar dene.');return}
+  if(!ranked&&joiningFriend)return;
+  if(!ranked){
+    joiningFriend=true;note(isHost?'Oda kuruluyor…':'Odaya katılınıyor…');
+    $('#duelHost').disabled=$('#duelJoin').disabled=true;
+  }
+  try{
+    await leave();
+    let session;
+    if(!ranked&&host.friend)session=await host.friend(code,isHost);
+    else{
+      const api=await getRoom();if(!api){note(host.why?.()||'Bağlanılamadı.');return}
+      session=await api.join('duel-'+code);
+    }
+    if(!ranked&&pick.mode!=='friend'){await session.leave();return}
+    net=session;code=session.code||code;
+  }catch(e){
+    const msg={missing:'Oda bulunamadı. Kodu kontrol et.',full:'Bu oda dolu. İki oyuncu katılmış.',busy:'Şu anda boş oda yok. Biraz sonra tekrar dene.',unavailable:'Oda servisi bu adreste kullanılamıyor.'};
+    note(msg[e.message]||'Odaya bağlanılamadı. Bağlantını kontrol edip tekrar dene.');return;
+  }finally{
+    if(!ranked){joiningFriend=false;$('#duelHost').disabled=$('#duelJoin').disabled=false}
+  }
   net=Object.assign(Object.create(net),{code,isHost,round:0,peer:null,ranked});const mine=net;
   await net.presence(phone.plain({host:isHost,nick:nick||'Oyuncu',lp:stats.lp})).catch(()=>{});
-  net.onPeers(ch=>{if(net===mine)peers(ch.peers)},()=>{if(net===mine){net=null;note('Bağlantı koptu.');lobby()}});lobby();
+  net.onPeers(ch=>{if(net===mine)peers(ch.peers)},()=>{if(net===mine){net=null;if(M?.mode==='friend'&&!M.ranked)exit();lobby();note('Oda kapandı veya bağlantı koptu.')}});lobby();
 }
 async function leave(){if(net){const n=net;net=null;try{await Object.getPrototypeOf(n).leave()}catch{}}}
 function peers(list){
@@ -445,7 +463,7 @@ if(!['rank','bot','friend'].includes(pick.mode))pick.mode='rank';
 if(!GRID[pick.size])pick.size=48;if(!BOTS[pick.level])pick.level=0;if(!(pick.art<ART.length))pick.art=-1;
 const keep=()=>{try{localStorage.setItem('duel-pick',JSON.stringify(pick))}catch{}};
 function pickArt(not=-1){if(pick.art>=0)return pick.art;const l=ART.map((_,i)=>i).filter(i=>i!==not);return l[Math.random()*l.length|0]}
-function note(t){const el=$('#duelNote');el.textContent=t;el.hidden=!t}
+function note(t){const el=$('#duelNote');if(pick.mode==='friend')$('#duelFriend').append(el);else $('#duelSetup').after(el);el.textContent=t;el.hidden=!t}
 function board(){const n=stats.w+stats.l;$('#duelRecord').textContent=n?`${stats.w} galibiyet, ${stats.l} yenilgi${stats.run>1?`, ${stats.run} maçlık seri`:''}`:'İlk maçın seni bekliyor'}
 function lobby(){
   for(const b of document.querySelectorAll('#duelRivals button'))b.setAttribute('aria-pressed',+b.dataset.l===pick.level);
@@ -476,6 +494,7 @@ $('#whoNew').onsubmit=e=>{e.preventDefault();const n=clean($('#whoName').value);
   const k='p'+Math.random().toString(36).slice(2,9);choose(k,n);players.push({k,n});stats={...ZERO,best:{}};saveStats();$('#whoNew').hidden=true;drawWho();board();profile();topList()};
 $('#duelHost').onclick=()=>{duelSound.unlock();connect(String(1000+Math.random()*9000|0),true)};
 $('#duelJoin').onclick=()=>{duelSound.unlock();const c=$('#duelCodeIn').value.replace(/\D/g,'');if(c.length!==4){note('Arkadaşının 4 haneli kodunu yaz.');$('#duelCodeIn').focus();return}connect(c,false)};
+$('#duelCodeIn').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();$('#duelJoin').click()}});
 $('#duelLeave').onclick=()=>{leave();note('');lobby()};
 let reader=null;
 async function read(){const me=copyKey();let d=null,l=null;try{d=await reader?.(docId())}catch{}try{l=JSON.parse(localStorage.getItem(copyKey()))}catch{}
