@@ -101,3 +101,8 @@
 - Cihazdaki rütbe kopyası hesap başına ayrı (`puz:duel@<uid>`).
 - `database.rules.json` 18 durumla denendi (targaryen). Bir hesap tek ad alır, puan bir yazışta en çok 50 artar, sıralamadaki ad hesabın adı olmak zorunda.
 - Claude içinde kayıt ekranı yoktur, oyuncu zaten Claude hesabıyla girmiştir.
+
+## 29 Aralık 2026 · Aynı Claude hesabında iki oyuncu
+- Claude içinde "Bu telefonda kim oynuyor?" satırı var. Her oyuncunun adı, rütbesi ve kaydı ayrı (`duel`, `duel~<anahtar>`), seçim cihazda durur (`duel-who`).
+- Rastgele eşleşme aynı hesaptaki iki cihazı farklı oyuncu seçiliyse eşleştirir (`rival`).
+- Arkadaş modu Claude içinde `room`, kendi sitesinde `friend.js` servisi ile çalışır.
