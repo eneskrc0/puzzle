@@ -74,10 +74,11 @@ function bakeBoard(){
   const {C,R,N}=M,s=Math.round(L.cell*dpr),W=s*C,H=s*R;M.s=s;
   M.art=canvas(W,H);const a=M.art.getContext('2d');a.imageSmoothingQuality='high';a.drawImage(M.src,0,0,W,H);
   // The pale picture that shows where things go: greyed with blend modes, since Safari lacks canvas filters.
-  M.ghost=canvas(W,H);const g=M.ghost.getContext('2d');g.drawImage(M.art,0,0);
-  g.globalCompositeOperation='saturation';g.globalAlpha=.72;g.fillStyle='#808080';g.fillRect(0,0,W,H);
-  g.globalCompositeOperation='source-over';g.globalAlpha=.5;g.fillStyle='#0d3442';g.fillRect(0,0,W,H);g.globalAlpha=1;
-  g.beginPath();for(let i=0;i<N;i++)cellPath(g,i,i%C*s,(i/C|0)*s,s);g.strokeStyle='#ffffff2e';g.lineWidth=Math.max(1,dpr*.6);g.stroke();
+  M.ghost=canvas(W,H);const g=M.ghost.getContext('2d');// Colourless, slightly soft and dark, so an empty spot can never be taken for a placed piece.
+  const soft=canvas(W/3,H/3),q=soft.getContext('2d');q.imageSmoothingQuality='high';q.drawImage(M.art,0,0,soft.width,soft.height);g.imageSmoothingQuality='high';g.drawImage(soft,0,0,W,H);
+  g.globalCompositeOperation='saturation';g.fillStyle='#808080';g.fillRect(0,0,W,H);
+  g.globalCompositeOperation='source-over';g.globalAlpha=.7;g.fillStyle='#123f4e';g.fillRect(0,0,W,H);g.globalAlpha=1;
+  g.beginPath();for(let i=0;i<N;i++)cellPath(g,i,i%C*s,(i/C|0)*s,s);g.strokeStyle='#ffffff24';g.lineWidth=Math.max(1,dpr*.6);g.stroke();
   M.put=canvas(W,H);const done=[...M.done.keys()].filter(i=>M.done[i]&&!M.wait.has(i));stamp(done);
   for(const b of M.blocks)b.spr=null;
   const mw=mini.clientWidth||54;mini.width=Math.round(mw*dpr);mini.height=Math.round(mw*dpr*R/C);M.rival.drawn.fill(0);mx.clearRect(0,0,mini.width,mini.height);
@@ -86,7 +87,14 @@ function bakeBoard(){
 function stamp(list){
   if(!list.length)return;const {C,s,put,art}=M,p=put.getContext('2d');
   p.save();p.beginPath();for(const i of list)cellPath(p,i,i%C*s,(i/C|0)*s,s);p.clip();p.drawImage(art,0,0);p.restore();
-  p.beginPath();for(const i of list)cellPath(p,i,i%C*s,(i/C|0)*s,s);p.strokeStyle='#1a120a38';p.lineWidth=Math.max(1,dpr*.55);p.stroke();
+  p.beginPath();for(const i of list)cellPath(p,i,i%C*s,(i/C|0)*s,s);p.strokeStyle='#1a120a38';p.lineWidth=Math.max(1,dpr*.55);p.stroke();rim();
+}
+// A light edge around everything placed so far. Redrawn only when a block lands.
+function rim(){
+  const {put}=M,W=put.width,H=put.height,e=Math.max(2,dpr*1.5);M.rim??=canvas(W,H);if(M.rim.width!==W||M.rim.height!==H){M.rim.width=W;M.rim.height=H}
+  const c=M.rim.getContext('2d');c.globalCompositeOperation='source-over';c.clearRect(0,0,W,H);
+  for(let i=0;i<8;i++)c.drawImage(put,Math.cos(i*Math.PI/4)*e,Math.sin(i*Math.PI/4)*e);
+  c.globalCompositeOperation='source-in';c.fillStyle='#fff4d6';c.fillRect(0,0,W,H);
 }
 function sprite(b){
   if(b.spr)return b.spr;const {C,s,art}=M,pad=Math.round(s*.34),c=canvas(b.w*s+pad*2,b.h*s+pad*2),p=c.getContext('2d');
@@ -285,7 +293,7 @@ function draw(t,dt){
   if(M.combo>1&&M.phase==='play'){const left=clamp(1-(t-M.comboT)/WINDOW[M.N],0,1),hot=clamp((M.combo-1)/9,0,1),beat=1-duelSound.beat,m=6;
     x.save();x.strokeStyle=`rgba(255,${212-120*hot|0},${71+18*hot|0},${.55+.45*left})`;x.lineCap='round';
     const per=2*(L.W+L.H+4*m);round(x,L.X-m,L.Y-m,L.W+2*m,L.H+2*m,13);x.setLineDash([per*left,per]);for(const [w,a] of [[17+13*hot+beat*8*hot,.13],[10+6*hot+beat*4*hot,.24],[4+3*hot+beat*2*hot,1]]){x.lineWidth=w;x.globalAlpha=a;x.stroke()}x.restore()}
-  x.drawImage(M.ghost,L.X,L.Y,L.W,L.H);x.drawImage(M.put,L.X,L.Y,L.W,L.H);
+  x.drawImage(M.ghost,L.X,L.Y,L.W,L.H);if(M.rim&&M.count)x.drawImage(M.rim,L.X,L.Y,L.W,L.H);x.drawImage(M.put,L.X,L.Y,L.W,L.H);
   if(flash){x.globalAlpha=flash*.4;x.fillStyle='#fff6cf';x.fillRect(L.X,L.Y,L.W,L.H);x.globalAlpha=1}
   for(const b of beams){b.t+=dt;if(b.t<0)continue;const u=clamp(b.t/b.d,0,1),row=b.row!==undefined,len=row?L.W:L.H,p=outCubic(u)*len*1.25,X=L.X+(row?0:b.col*c),Y=L.Y+(row?b.row*c:0),g=row?x.createLinearGradient(X+p-len*.45,0,X+p,0):x.createLinearGradient(0,Y+p-len*.45,0,Y+p);
     g.addColorStop(0,'#ffd44700');g.addColorStop(.7,'#ffe27acc');g.addColorStop(1,'#ffffff00');x.save();x.globalCompositeOperation='lighter';x.globalAlpha=1-u*u;x.fillStyle=g;const f=c*.2;row?x.fillRect(X-8,Y-f,L.W+16,c+2*f):x.fillRect(X-f,Y-8,c+2*f,L.H+16);x.restore()}

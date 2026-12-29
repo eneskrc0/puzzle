@@ -85,3 +85,4 @@
 - Skor `duel` kaydında durur (`store`), puzzle listesine karışmaz.
 - Kare yetişmezse çözünürlük kendiliğinden düşer (`quality`).
 - Bilgisayarda oyun iPhone 13 çerçevesinin içinde açılır (`phone.js`, `phone.css`, iç ekran 390 × 844). İçerideki sayfa kayıt ve oda için dış sayfanın Claude bağlantısını kullanır. İç ekran 9 saniyede açılmazsa normal geniş sayfaya döner. Telefonda hiç devreye girmez.
+- Kapışma'da boş yerler renksiz, soluk ve hafif bulanık (`ghost`), konan parçaların çevresinde açık bir kenar var (`rim`). İkisi karışmasın diye.
