@@ -103,3 +103,4 @@ body.dueling{overflow:hidden}body.dueling>main,body.dueling>.top{visibility:hidd
 .wide #duelTip{right:14px;left:auto;width:23vw;bottom:auto;top:30%}.wide .dCard{max-height:calc(100vh - 24px);overflow:auto}
 @media(max-height:500px){.wide #duelStars{display:none}.wide .dCard{width:min(560px,100%);padding:14px 20px 8px}.wide #duelStats{grid-template-columns:repeat(4,1fr);margin-top:8px}.dCard h3{font-size:30px}#duel.wide .big{min-height:50px;margin-top:10px}#duel.wide .dTop{gap:4px}.wide #duelMiniBox{width:42px;height:56px}}
 @media(max-width:350px){#duelCombo{left:68px}#duelCombo b{font-size:20px}#duelCombo span{font-size:10px}.dBtns button{width:36px}.dBtns{gap:4px}.dRow b{font-size:13px}.dSide strong{font-size:26px}}
+#duelSide #duelRivals b{font-size:min(17px,4.2vw)}

@@ -272,7 +272,7 @@ async function agree(code,isHost){
 function met(him){const f=F;if(!f||f.met)return;f.met=true;clearTimeout(f.guard);net.ranked.him=points(him.presence.lp);const mine=net;reveal(net.ranked.him,net.nick,'');
   setTimeout(()=>{if(net!==mine)return;if(net.isHost)hostStart();setTimeout(()=>{if(net===mine&&!M){leave();F=null;search()}},8000)},2300)}
 function reveal(lp,name,kind){card('Him',lp,name);$('#fHead').textContent='Rakip bulundu';$('#fTxt').textContent=kind;$('#fBot').hidden=$('#fStop').hidden=true;$('#find').classList.add('met');duelSound.unlock();snd('gift');snd('thump',.1);host.pulse?.()}
-function withBot(){idle();const f=F={on:false,met:true},level=stats.lp<300?0:stats.lp<600?1:2;reveal(stats.lp,BOTS[level].name,'Bilgisayar. Yarım puan verir.');
+function withBot(){idle();const f=F={on:false,met:true},level=stats.lp<300?0:stats.lp<600?1:2;reveal(stats.lp,BOTS[level].name,'Bekleyen kimse yok. Bu maç yarım puan verir.');$('#fHead').textContent='Bilgisayarla oynuyorsun';
   setTimeout(()=>{if(F===f)start({mode:'bot',level,size:RANKED,art:Math.random()*ART.length|0,seed:Math.random()*2**31|0,ranked:{lp:stats.lp,him:stats.lp,bot:true}})},2300)}
 $('#duelFind').onclick=search;$('#fStop').onclick=stopSearch;$('#fBot').onclick=()=>withBot();
 
