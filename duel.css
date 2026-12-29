@@ -109,3 +109,7 @@ body.dueling{overflow:hidden}body.dueling>main,body.dueling>.top{visibility:hidd
 #duelGate{background:#0000002e;border-radius:18px;padding:16px;display:grid;gap:10px}#duelGate p{margin:0;font-weight:650;font-size:16px;line-height:1.4}
 #duelSide #gateUp{min-height:58px;border-radius:20px;background:var(--me);color:#3a0f00;font-weight:900;font-size:21px;box-shadow:0 5px 0 #c4492b}#duelSide #gateIn{min-height:46px;background:none;color:#fff;font-weight:750;font-size:16px}
 #duelGate[hidden],.rNick[hidden]{display:none}
+/* Several players on one Claude account */
+#whoBox{margin-bottom:18px}#duelSide #whoH{margin:0 0 9px}#whoRow{display:flex;flex-wrap:wrap;gap:8px}
+#duelSide #whoRow button{min-height:44px;border-radius:22px;padding:0 17px;background:#ffffff1f;color:#fff;font-weight:800;font-size:16px;box-shadow:none}#duelSide #whoRow button[aria-pressed=true]{background:var(--gold);color:#3b2a00}#duelSide #whoRow #whoAdd{background:none;border:2px dashed #ffffff73}
+#whoNew{display:flex;gap:8px;margin-top:10px}#whoNew button{border-radius:13px;background:var(--him);color:#04302b;font-weight:850;padding:0 18px}

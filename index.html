@@ -127,6 +127,8 @@ h2{font-size:clamp(24px,5vw,32px);margin-bottom:6px}
       <button data-side="chill"><b>Chill</b><span>Kendi hızında</span></button>
     </div>
     <section id="duelSide">
+      <div id="whoBox" hidden><h3 id="whoH">Bu telefonda kim oynuyor?</h3><div id="whoRow" role="group" aria-labelledby="whoH"></div>
+        <form id="whoNew" hidden><input id="whoName" maxlength="14" placeholder="Adı" aria-label="Yeni oyuncunun adı"><button type="submit">Ekle</button></form></div>
       <div class="dModes" id="duelModes" role="group" aria-label="Rakip türü"><button data-mode="rank">Rastgele</button><button data-mode="bot">Bilgisayar</button><button data-mode="friend">Arkadaş</button></div>
       <div id="duelRankBox">
         <div class="rCard"><div id="rBadge"></div><div class="rInfo"><strong id="rName"></strong><div class="rBar"><i id="rBar"></i></div><span id="rNext"></span></div></div>
@@ -446,6 +448,7 @@ async function refreshSaved(){
   duel.load(id=>store.get(id));
   const box=$('#saved');let list=[];
   try{list=await timeout(store.list(),12000)||[]}catch(e){box.innerHTML='<div class="empty">Kayıtlar okunamadı. Sayfayı yenileyip tekrar dene.</div>';return}
+  duel.players(list);
   list=list.filter(d=>d&&d.id&&d.N).sort((a,b)=>(b.updated||0)-(a.updated||0));
   // The newest framed puzzle hangs over the fireplace.
   const up=list.filter(d=>+d.framed).sort((a,b)=>b.framed-a.framed)[0];showFramed(up?+up.scene:-1);
@@ -1436,7 +1439,8 @@ async function init(){
     uid:()=>cuid||store.user?.uid||null,name:()=>cdb?'':accountName(),
     // On the public site ranked play belongs to an account.
     gate:()=>!cdb&&!!fb&&!store.user,fixed:()=>!cdb&&!!player,
-    async rankPut(d){if(cdb)return cdb.doc('ranks/'+cuid).set(phone.plain(d));if(rt&&store.user)return RT.set(RT.ref(rt,'ranks/'+store.user.uid),d)},
+    shared:()=>!!cdb,
+    async rankPut(d,who){if(cdb)return cdb.doc('ranks/'+cuid+(who?'~'+who:'')).set(phone.plain(d));if(rt&&store.user)return RT.set(RT.ref(rt,'ranks/'+store.user.uid),d)},
     async rankTop(){if(cdb){const q=await cdb.collection('ranks').orderBy('lp','desc').limit(50).get();return q.docs.map(d=>({id:d.id,...d.data()}))}
       if(rt&&store.user){const q=await RT.get(RT.query(RT.ref(rt,'ranks'),RT.orderByChild('lp'),RT.limitToLast(50))),o=[];q.forEach(c=>{o.push({id:c.key,...c.val()})});return o.reverse()}return null}});
   for(let k=0;k<10&&!phone.claude()?.use;k++)await new Promise(r=>setTimeout(r,100));

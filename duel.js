@@ -234,7 +234,9 @@ const RANKED=108,clean=v=>String(v||'Oyuncu').replace(/[^\p{L}\p{N} ._-]/gu,'').
 let F=null,crowd=null;
 async function lounge(){if(crowd)return crowd;if(!await getRoom())return null;try{crowd=await room.join('duel-queue')}catch{return null}
   const q=crowd;q.onPeers(ch=>{if(crowd!==q)return;live(ch.peers);if(F?.on)seek()},()=>{if(crowd===q){crowd=null;if(F?.on)giveUp()}});return q}
-function live(list){const n=list.filter(p=>!p.isMe&&p.presence.q).length;$('#duelLive').textContent=n?`Şu an ${n} kişi rakip arıyor. Hemen katıl.`:''}
+// Two phones may share one Claude account. They count as rivals once a different player is chosen on each.
+const rival=p=>!p.sameTab&&p.kind==='viewer'&&(!p.isMe||(!!host.shared?.()&&String(p.presence.who??'')!==who));
+function live(list){const n=list.filter(p=>rival(p)&&p.presence.q).length;$('#duelLive').textContent=n?`Şu an ${n} kişi rakip arıyor. Hemen katıl.`:''}
 function card(k,lp,name){$(`#f${k}B`).innerHTML=ranks.badge(lp,86);$(`#f${k}N`).textContent=name;$(`#f${k}R`).textContent=ranks.of(lp).name}
 async function search(){
   if(F?.on)return;duelSound.unlock();note('');$('#find').hidden=false;$('#find').classList.remove('met');document.body.classList.add('dueling');card('Me',stats.lp,nick||'Sen');
@@ -242,7 +244,7 @@ async function search(){
   const f=F={on:true,t0:now(),skip:new Map()};f.tick=setInterval(()=>{if(F===f&&f.on)seek()},500);
   const q=await lounge();if(F!==f||!f.on)return;
   if(!q){f.dead=true;$('#fHead').textContent='Canlı rakip yok';$('#fTxt').textContent=host.why?.()||'Bağlantı kurulamadı.';$('#fBot').hidden=false;return}
-  q.presence(phone.plain({q:{lp:stats.lp,n:nick||'Oyuncu'},want:null,yes:null,go:null})).catch(()=>{});
+  q.presence(phone.plain({who,q:{lp:stats.lp,n:nick||'Oyuncu'},want:null,yes:null,go:null})).catch(()=>{});
 }
 function giveUp(){if(F){F.dead=true;$('#fHead').textContent='Bağlantı koptu';$('#fBot').hidden=false}}
 function idle(){clearInterval(F?.tick);if(F)F.on=false;crowd?.presence(phone.plain({q:null,want:null,yes:null,go:null})).catch(()=>{})}
@@ -250,8 +252,8 @@ function stopSearch(){idle();F=null;$('#find').hidden=true;document.body.classLi
 function seek(){
   const f=F,t=now(),wait=(t-f.t0)/1000;if(!f.on||f.dead||!crowd)return;
   const list=crowd.peers(),me=list.find(p=>p.sameTab);if(!me)return;const tell=o=>crowd.presence(phone.plain(o)).catch(()=>{}),by=id=>list.find(p=>p.peer===id&&p.presence.q);
-  const others=list.filter(p=>!p.isMe&&p.kind==='viewer'&&p.presence.q);
-  $('#fTxt').textContent=`${wait|0} saniye${others.length?`, sırada ${others.length} kişi daha var`:', sırada başka kimse yok'}`;if(wait>7)$('#fBot').hidden=false;
+  const others=list.filter(p=>rival(p)&&p.presence.q),twin=!others.length&&list.some(p=>p.isMe&&!p.sameTab&&p.presence.q);
+  if(twin)$('#fTxt').textContent=`Öbür telefonda da ${nick||'aynı oyuncu'} seçili. Vazgeç ve birinizde başka oyuncu seç.`;else $('#fTxt').textContent=`${wait|0} saniye${others.length?`, sırada ${others.length} kişi daha var`:', sırada başka kimse yok'}`;if(wait>7)$('#fBot').hidden=false;
   if(f.yes){const a=by(f.yes.id),w=a?.presence.want;
     if(a&&a.presence.go===me.peer&&w?.to===me.peer){agree(String(w.code),false);return}
     if(!a||w?.to!==me.peer||t-f.yes.t>5000){f.yes=null;tell({yes:null})}else return}
@@ -262,7 +264,7 @@ function seek(){
   // Close ranks first. The range widens while you wait.
   const range=150+wait*70,c=others.filter(p=>p.peer>me.peer&&!p.presence.yes&&!p.presence.go&&!(f.skip.get(p.peer)>t)&&Math.abs(points(p.presence.q.lp)-stats.lp)<=range).sort((a,b)=>Math.abs(points(a.presence.q.lp)-stats.lp)-Math.abs(points(b.presence.q.lp)-stats.lp))[0];
   if(c){f.want={to:c.peer,code:Array.from({length:12},()=>'abcdefghjkmnpqrstuvwxyz23456789'[Math.random()*31|0]).join(''),t};tell({want:{to:c.peer,code:f.want.code}})}
-  else if(wait>25&&!others.length){f.on=false;withBot()}
+  else if(wait>25&&!others.length&&!twin){f.on=false;withBot()}
 }
 async function agree(code,isHost){
   const f=F;f.on=false;clearInterval(f.tick);$('#fBot').hidden=true;$('#fTxt').textContent='Rakip bulundu, bağlanılıyor';
@@ -280,9 +282,10 @@ $('#duelFind').onclick=search;$('#fStop').onclick=stopSearch;$('#fBot').onclick=
 /* ---------- Points ---------- */
 // The loss is written down when a ranked match starts and taken back when it ends, so closing the app does not save anyone.
 // The copy on this device is kept per account, so two people on one phone never share a rank.
-const copyKey=()=>'puz:duel'+(host.uid?.()?'@'+host.uid():'');
-const saveStats=()=>{const d={id:'duel',kind:'duel',...stats,updated:Date.now()};try{localStorage.setItem(copyKey(),JSON.stringify(d))}catch{}Promise.resolve(host.save?.(d)).catch(()=>{})};
-const publish=()=>{if(stats.rw+stats.rl)Promise.resolve(host.rankPut?.({lp:stats.lp,w:stats.rw,l:stats.rl,n:clean(nick||host.name?.())})).catch(()=>{})};
+let who='',players=[];try{who=(localStorage.getItem('duel-who')||'').replace(/[^a-z0-9]/g,'')}catch{}
+const docId=()=>'duel'+(who?'~'+who:''),copyKey=()=>'puz:duel'+(host.uid?.()?'@'+host.uid():'')+(who?'~'+who:'');
+const saveStats=()=>{const d={id:docId(),kind:'duel',...stats,n:nick,updated:Date.now()};try{localStorage.setItem(copyKey(),JSON.stringify(d))}catch{}Promise.resolve(host.save?.(d)).catch(()=>{})};
+const publish=()=>{if(stats.rw+stats.rl)Promise.resolve(host.rankPut?.({lp:stats.lp,w:stats.rw,l:stats.rl,n:clean(nick||host.name?.())},who)).catch(()=>{})};
 function settle(won){const r=M?.ranked;if(!r||r.done)return;r.done=true;r.from=stats.lp;const d=ranks.change(stats.lp,r.him??stats.lp,won,{bot:!!r.bot,run:stats.rrun});r.d=d;stats.lp+=d;stats.pend=0;
   if(won){stats.rw++;stats.rrun++}else{stats.rl++;stats.rrun=0}stats.peak=Math.max(stats.peak,stats.lp);saveStats();publish()}
 function rankCard(p,lp){const r=ranks.of(lp);$(`#${p}Badge`).innerHTML=ranks.badge(lp,p==='r'?92:74);$(`#${p}Name`).textContent=r.name;$(`#${p}Bar`).style.width=(r.need?r.into:100)+'%'}
@@ -290,7 +293,7 @@ function profile(){rankCard('r',stats.lp);const r=ranks.of(stats.lp);$('#rNext')
 async function topList(){const el=$('#rTop');let l=null;try{l=await Promise.race([Promise.resolve(host.rankTop?.()),new Promise((_,n)=>setTimeout(n,10000))])}catch{}
   el.textContent='';const line=t=>{const li=document.createElement('li');li.className='none';li.textContent=t;el.append(li)};
   if(!l)return line(host.uid?.()?'Sıralama şu an okunamadı.':'Sıralamayı görmek için giriş yap.');if(!l.length)return line('Henüz kimse yok. İlk maçı kazan, tepeye yerleş.');
-  const me=host.uid?.();l.sort((a,b)=>points(b.lp)-points(a.lp)).forEach((p,i)=>{const li=document.createElement('li'),lp=points(p.lp);if(p.id===me)li.className='me';li.innerHTML=`<em>${i+1}</em>${ranks.badge(lp,34)}<b></b><span></span>`;li.querySelector('b').textContent=clean(p.n);li.querySelector('span').textContent=ranks.of(lp).name;el.append(li)})}
+  const me=host.uid?.()+(who?'~'+who:'');l.sort((a,b)=>points(b.lp)-points(a.lp)).forEach((p,i)=>{const li=document.createElement('li'),lp=points(p.lp);if(p.id===me)li.className='me';li.innerHTML=`<em>${i+1}</em>${ranks.badge(lp,34)}<b></b><span></span>`;li.querySelector('b').textContent=clean(p.n);li.querySelector('span').textContent=ranks.of(lp).name;el.append(li)})}
 $('#rReload').onclick=topList;
 
 /* ---------- Match ---------- */
@@ -336,7 +339,7 @@ function climb(r){const m=M,to=r.from+r.d,up=ranks.of(to).i-ranks.of(r.from).i;$
   after(650,()=>{if(up>0){$('#eBar').style.width='100%';after(520,()=>{const b=$('#eBar');b.style.transition='none';rankCard('e',to);b.style.width='0';void b.offsetWidth;b.style.transition='';rankCard('e',to);$('#eBadge').classList.remove('pop');void $('#eBadge').offsetWidth;$('#eBadge').classList.add('pop');$('#duelEndHead').textContent=ranks.of(to).t>ranks.of(r.from).t?ranks.of(to).name.split(' ')[0]+' oldun!':'Seviye atladın!';snd('fever');snd('cheer',.3,4);confetti()})}
     else{if(up<0)$('#duelEndTxt').textContent='Bir seviye düştün. Geri alırsın.';rankCard('e',to);if(r.d>0)snd('gift')}})}
 const time=s=>s<60?s+' sn':`${s/60|0} dk ${s%60} sn`;
-let stats={w:0,l:0,run:0,top:0,best:{},lp:0,rw:0,rl:0,rrun:0,peak:0,pend:0};
+const ZERO={w:0,l:0,run:0,top:0,lp:0,rw:0,rl:0,rrun:0,peak:0,pend:0};let stats={...ZERO,best:{}};
 function record(won,secs){if(won){stats.w++;stats.run++;stats.top=Math.max(stats.top,stats.run);const k=M.N;stats.best[k]=Math.min(stats.best[k]||1e9,secs)}else{stats.l++;stats.run=0}
   saveStats();board()}
 function exit(){token++;clear();M=null;cancelAnimationFrame(frame);frame=0;duelSound.rest();root.hidden=true;F=null;document.body.classList.remove('dueling');lobby();if(pick.mode==='rank'){profile();topList()}}
@@ -448,7 +451,7 @@ function lobby(){
   for(const b of document.querySelectorAll('#duelRivals button'))b.setAttribute('aria-pressed',+b.dataset.l===pick.level);
   for(const b of document.querySelectorAll('#duelModes button'))b.setAttribute('aria-pressed',b.dataset.mode===pick.mode);
   const fr=pick.mode==='friend',rk=pick.mode==='rank',room_=net&&!net.ranked?net:null;$('#duelRankBox').hidden=!rk;$('#duelBotBox').hidden=pick.mode!=='bot';$('#duelSetup').hidden=rk;$('#duelRecord').hidden=rk;
-  const lock=!!host.gate?.();$('#duelGate').hidden=!lock;$('#duelFind').hidden=lock;$('.rNick').hidden=lock||!!host.fixed?.();
+  const lock=!!host.gate?.();$('#duelGate').hidden=!lock;$('#duelFind').hidden=lock;$('.rNick').hidden=lock||!!host.fixed?.();$('#whoBox').hidden=!host.shared?.();
   for(const b of document.querySelectorAll('#duelSizes button'))b.setAttribute('aria-pressed',+b.dataset.n===pick.size);
   for(const b of document.querySelectorAll('#duelArts button'))b.setAttribute('aria-pressed',+b.dataset.a===pick.art);
   $('#duelFriend').hidden=!fr;const guest=room_&&!room_.isHost,go=$('#duelGo');
@@ -458,18 +461,36 @@ function lobby(){
 $('#duelSide').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset;
   if(d.mode){if(pick.mode==='friend'&&d.mode!=='friend')leave();pick.mode=d.mode;note('');if(d.mode==='rank')topList()}else if(d.l)pick.level=+d.l;else if(d.n)pick.size=+d.n;else if(d.a)pick.art=+d.a;else return;keep();lobby()});
 $('#duelGo').onclick=()=>{duelSound.unlock();if(pick.mode==='friend')hostStart();else start({mode:'bot',level:pick.level,size:pick.size,art:pickArt(),seed:Math.random()*2**31|0})};
-const nickIn=$('#duelNick');nickIn.value=nick;nickIn.oninput=()=>{nick=nickIn.value.trim().slice(0,14);try{localStorage.setItem('duel-nick',nick)}catch{}net?.presence(phone.plain({nick:nick||'Oyuncu'})).catch(()=>{})};
+const nickIn=$('#duelNick');nickIn.value=nick;nickIn.oninput=()=>{nick=nickIn.value.trim().slice(0,14);try{localStorage.setItem('duel-nick',nick)}catch{}net?.presence(phone.plain({nick:nick||'Oyuncu'})).catch(()=>{});drawWho();clearTimeout(nickT);if(host.shared?.())nickT=setTimeout(()=>{if(!M){saveStats();publish()}},900)};
+let nickT=0;
+/* Players on one account: each has a name, a rank and a record. This device remembers whose turn it is. */
+function drawWho(){const me=players.find(p=>p.k===who);if(me)me.n=nick;const row=$('#whoRow');row.textContent='';
+  for(const p of players){const b=document.createElement('button');b.dataset.who=p.k;b.setAttribute('aria-pressed',p.k===who);b.textContent=p.n||'Oyuncu';row.append(b)}
+  const add=document.createElement('button');add.id='whoAdd';add.textContent='+ Oyuncu ekle';add.hidden=players.length>=8;row.append(add)}
+function choose(k,name){leave();who=k;nick=name;nickIn.value=name;try{localStorage.setItem('duel-who',k);localStorage.setItem('duel-nick',name)}catch{}crowd?.presence(phone.plain({who})).catch(()=>{});note('')}
+$('#whoRow').onclick=async e=>{const b=e.target.closest('button');if(!b)return;
+  if(b.id==='whoAdd'){$('#whoNew').hidden=false;$('#whoName').value='';$('#whoName').focus();return}
+  const p=players.find(p=>p.k===b.dataset.who);if(!p||p.k===who)return;choose(p.k,p.n);drawWho();await read();topList()};
+$('#whoNew').onsubmit=e=>{e.preventDefault();const n=clean($('#whoName').value);if(!$('#whoName').value.trim()){$('#whoName').focus();return}
+  if(players.some(p=>p.n.toLocaleLowerCase('tr')===n.toLocaleLowerCase('tr'))){note('Bu ad zaten var, listeden seç.');return}
+  const k='p'+Math.random().toString(36).slice(2,9);choose(k,n);players.push({k,n});stats={...ZERO,best:{}};saveStats();$('#whoNew').hidden=true;drawWho();board();profile();topList()};
 $('#duelHost').onclick=()=>{duelSound.unlock();connect(String(1000+Math.random()*9000|0),true)};
 $('#duelJoin').onclick=()=>{duelSound.unlock();const c=$('#duelCodeIn').value.replace(/\D/g,'');if(c.length!==4){note('Arkadaşının 4 haneli kodunu yaz.');$('#duelCodeIn').focus();return}connect(c,false)};
 $('#duelLeave').onclick=()=>{leave();note('');lobby()};
+let reader=null;
+async function read(){const me=copyKey();let d=null,l=null;try{d=await reader?.(docId())}catch{}try{l=JSON.parse(localStorage.getItem(copyKey()))}catch{}
+    if(l&&(!d||(+l.updated||0)>(+d.updated||0)))d=l;if(M||me!==copyKey())return;d=d||{};const n=k=>Math.max(0,+d[k]||0);
+    stats={w:n('w'),l:n('l'),run:n('run'),top:n('top'),best:d.best||{},lp:points(d.lp),rw:n('rw'),rl:n('rl'),rrun:n('rrun'),peak:n('peak'),pend:Math.min(0,+d.pend||0)};
+    if(stats.pend&&!F){stats.lp=Math.max(0,stats.lp+stats.pend);stats.pend=0;stats.rl++;stats.rrun=0;saveStats();publish();note('Yarım bıraktığın dereceli maç yenilgi sayıldı.')}board();profile()}
 return{
   setup(h){host=h;$('#duelArts').innerHTML='<button data-a="-1"><span class="rnd" aria-hidden="true">?</span><b>Rastgele</b></button>'+ART.map((a,i)=>`<button data-a="${i}"><img alt="" src="${typeof a[1]==='string'?`art/${a[1]}_t.webp`:h.thumbs[a[1]]}"><b>${a[0]}</b></button>`).join('');paintSound();board();profile();lobby()},
   // Called whenever the sign-in changes: rooms and the ranking belong to the account.
   online(){room=null;crowd=null;$('#duelLive').textContent='';if(host.name?.()&&(!nick||host.fixed?.())){nick=clean(host.name());nickIn.value=nick}lobby();setTimeout(()=>{topList();if(document.body.dataset.side==='duel'&&pick.mode==='rank')lounge()},300)},
-  async load(get){let d=null,l=null;try{d=await get('duel')}catch{}try{l=JSON.parse(localStorage.getItem(copyKey()))}catch{}
-    if(l&&(!d||(+l.updated||0)>(+d.updated||0)))d=l;if(M)return;d=d||{};const n=k=>Math.max(0,+d[k]||0);
-    stats={w:n('w'),l:n('l'),run:n('run'),top:n('top'),best:d.best||{},lp:points(d.lp),rw:n('rw'),rl:n('rl'),rrun:n('rrun'),peak:n('peak'),pend:Math.min(0,+d.pend||0)};
-    if(stats.pend&&!F){stats.lp=Math.max(0,stats.lp+stats.pend);stats.pend=0;stats.rl++;stats.rrun=0;saveStats();publish();note('Yarım bıraktığın dereceli maç yenilgi sayıldı.')}board();profile()},
-  get M(){return M},get L(){return L},get net(){return net},get stats(){return stats},get F(){return F},place,start,target,home,iceMe,cut
+  // Everyone who plays on this account, taken from the same list as the saved puzzles.
+  players(list){if(!host.shared?.())return;const l=list.filter(d=>d?.kind==='duel').map(d=>({k:d.id==='duel'?'':String(d.id).slice(5),n:String(d.n||'').slice(0,14)}));
+    if(!l.some(p=>!p.k))l.push({k:'',n:who?'':nick});if(!l.some(p=>p.k===who)){if(who&&nick)l.push({k:who,n:nick});else who=''}
+    players=l.sort((a,b)=>a.k<b.k?-1:1);const me=players.find(p=>p.k===who);if(me.n){nick=me.n;nickIn.value=nick}drawWho();lobby()},
+  async load(get){reader=get;await read()},
+  get M(){return M},get L(){return L},get net(){return net},get stats(){return stats},get who(){return who},get F(){return F},place,start,target,home,iceMe,cut
 };
 })();
