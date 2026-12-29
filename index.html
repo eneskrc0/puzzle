@@ -97,22 +97,32 @@ h2{font-size:clamp(24px,5vw,32px);margin-bottom:6px}
       <button data-side="chill"><b>Chill</b><span>Kendi hızında</span></button>
     </div>
     <section id="duelSide">
-      <div class="dHead"><h2>Resmi ilk bitiren kazanır</h2><p>Aynı resim, aynı bloklar, iki oyuncu.</p><p id="duelRecord"></p></div>
-      <h3 id="dR">Rakibin</h3>
-      <div class="dRow four" id="duelRivals" role="group" aria-labelledby="dR">
-        <button data-l="0"><b>Çırak</b><span>Kolay</span></button><button data-l="1"><b>Usta</b><span>Orta</span></button><button data-l="2"><b>Şampiyon</b><span>Zor</span></button><button data-f="1"><b>Arkadaş</b><span>Kodla</span></button>
+      <div class="dModes" id="duelModes" role="group" aria-label="Rakip türü"><button data-mode="rank">Rastgele</button><button data-mode="bot">Bilgisayar</button><button data-mode="friend">Arkadaş</button></div>
+      <div id="duelRankBox">
+        <div class="rCard"><div id="rBadge"></div><div class="rInfo"><strong id="rName"></strong><div class="rBar"><i id="rBar"></i></div><span id="rNext"></span></div></div>
+        <label class="rNick">Adın<input id="duelNick" maxlength="14" autocomplete="nickname" placeholder="Oyuncu"></label>
+        <button id="duelFind">Rakip bul</button>
+        <p id="duelLive" role="status"></p>
+        <div class="rTopHead"><h3>Sıralama</h3><button id="rReload" aria-label="Sıralamayı yenile">Yenile</button></div>
+        <ol id="rTop"></ol>
       </div>
-      <div id="duelFriend" hidden>
-        <label>Adın<input id="duelNick" maxlength="14" autocomplete="nickname" placeholder="Oyuncu"></label>
+      <div id="duelBotBox"><h2>Bilgisayarla antrenman</h2><p class="dSub">Rütbeni etkilemez.</p>
+      <div class="dRow three" id="duelRivals" role="group" aria-label="Zorluk">
+        <button data-l="0"><b>Çırak</b><span>Kolay</span></button><button data-l="1"><b>Usta</b><span>Orta</span></button><button data-l="2"><b>Şampiyon</b><span>Zor</span></button>
+      </div></div>
+      <div id="duelFriend"><h2>Arkadaşınla oyna</h2><p class="dSub">Rütbeni etkilemez.</p><div class="fBox">
         <div id="duelJoinRow"><button id="duelHost">Oda kur</button><span>ya da</span><input id="duelCodeIn" inputmode="numeric" maxlength="4" placeholder="Kod" aria-label="Oda kodu"><button id="duelJoin">Katıl</button></div>
         <div id="duelRoom" hidden><span>Oda kodu</span><strong id="duelCode"></strong><button id="duelLeave">Odadan çık</button></div>
-      </div>
+      </div></div>
+      <div id="duelSetup">
       <h3 id="dS">Parça sayısı</h3>
       <div class="dRow three" id="duelSizes" role="group" aria-labelledby="dS"><button data-n="48"><b>48</b><span>Hızlı</span></button><button data-n="108"><b>108</b><span>Orta</span></button><button data-n="192"><b>192</b><span>Büyük</span></button></div>
       <h3 id="dA">Resim</h3>
       <div id="duelArts" role="group" aria-labelledby="dA"></div>
+      </div>
       <p id="duelNote" role="status" hidden></p>
       <button id="duelGo">Kapış!</button>
+      <p id="duelRecord"></p>
     </section>
     <div id="chillSide" hidden>
     <section id="authSec" hidden>
@@ -210,6 +220,12 @@ h2{font-size:clamp(24px,5vw,32px);margin-bottom:6px}
 </div>
 
 
+<div id="find" hidden role="dialog" aria-label="Rakip aranıyor">
+  <h2 id="fHead">Rakip aranıyor</h2>
+  <div class="fVs"><div class="fP me"><div id="fMeB"></div><b id="fMeN"></b><span id="fMeR"></span></div><i aria-hidden="true">VS</i><div class="fP him"><div id="fHimB"></div><b id="fHimN"></b><span id="fHimR"></span></div></div>
+  <p id="fTxt" role="status"></p>
+  <button id="fBot" hidden>Bilgisayarla oyna</button><button id="fStop">Vazgeç</button>
+</div>
 <div id="duel" hidden>
   <canvas id="duelBg" aria-hidden="true"></canvas>
   <div class="dTop">
@@ -225,13 +241,15 @@ h2{font-size:clamp(24px,5vw,32px);margin-bottom:6px}
   <p id="duelTip" hidden>Bloğu resimdeki yerine sürükle. Dolan satır ve sütun patlar.</p>
   <div class="dOv" id="duelLoad" hidden><p>Resim kesiliyor…</p></div>
   <div class="dOv" id="duelPause" hidden><div class="dCard"><h3>Mola</h3><p>Rakibin de bekliyor.</p><button class="big" id="duelResume">Devam et</button></div></div>
-  <div class="dOv" id="duelEnd" hidden><div class="dCard"><div id="duelStars" aria-hidden="true"><i></i><i></i><i></i></div><h3 id="duelEndHead">Kazandın!</h3><p id="duelEndTxt"></p><dl id="duelStats"></dl><p id="duelWait" role="status"></p><button class="big" id="duelAgain">Bir daha</button><button id="duelBack">Menüye dön</button></div></div>
+  <div class="dOv" id="duelEnd" hidden><div class="dCard"><div id="duelStars" aria-hidden="true"><i></i><i></i><i></i></div><h3 id="duelEndHead">Kazandın!</h3><p id="duelEndTxt"></p><div id="duelLp" hidden><div id="eBadge"></div><div class="rInfo"><strong id="eName"></strong><div class="rBar"><i id="eBar"></i></div><span id="eTxt"></span></div></div><dl id="duelStats"></dl><p id="duelWait" role="status"></p><button class="big" id="duelAgain">Bir daha</button><button id="duelBack">Menüye dön</button></div></div>
 </div>
 
 <script src="firebase-config.js"></script>
 <script src="hearth.js"></script>
 <script src="ritual.js"></script>
 <script src="duel-sound.js"></script>
+<script src="rank.js"></script>
+<script src="net-firebase.js"></script>
 <script src="duel.js"></script>
 <script>
 {
@@ -397,7 +415,7 @@ const local={
   del(id){try{localStorage.removeItem('puz:'+id)}catch(e){}}
 };
 // Inside the Claude app the page saves to the viewer's Claude account instead of Firebase.
-let cdb=null,cuid=null;
+let cdb=null,cuid=null,rt=null,RT=null;
 const cpath=id=>'data/users/'+cuid+(id?'/'+id:'');
 const store={user:null,
   get synced(){return !!(cdb||this.user)},
@@ -1362,16 +1380,23 @@ $('#forgotBtn').addEventListener('click',async()=>{if(!fb)return;const mail=$('#
 async function migrate(){const loc=local.list().filter(d=>d&&d.id);if(!loc.length)return;let n=0;
   for(const d of loc){try{await store.put(d);local.del(d.id);n++}catch(e){}}
   if(n){const el=document.createElement('div');el.className='empty';el.textContent=n+' misafir puzzle\'ı hesabına taşındı.';$('#saved').before(el);setTimeout(()=>el.remove(),6000)}}
-async function onUser(u){store.user=u||null;if(u)guest=false;view();if(u)await migrate();if(store.user||guest||noAuth)refreshSaved()}
+async function onUser(u){store.user=u||null;duel.online();if(u)guest=false;view();if(u)await migrate();if(store.user||guest||noAuth)refreshSaved()}
 
 /* ---------- Başlangıç ---------- */
 async function init(){
-  duel.setup({thumbs,paint:(x,k,W,H)=>paint(x,k,W,H),pulse:buzz,save:d=>store.put(d)});
+  duel.setup({thumbs,paint:(x,k,W,H)=>paint(x,k,W,H),pulse:buzz,save:d=>store.put(d),
+    // Live rooms: Claude's own inside the Claude app, Firebase on the public site.
+    room:async()=>phone.claude()?.use?phone.claude().use('room'):rt&&store.user?firebaseRooms(RT,rt,store.user.uid):null,
+    why:()=>phone.claude()?.use?'Canlı eşleşme için Claude hesabınla giriş yapmış olman gerekiyor.':rt?'Rastgele rakip bulmak için önce giriş yap.':'Bu sitede canlı eşleşme henüz açılmadı.',
+    uid:()=>cuid||store.user?.uid||null,name:()=>store.user?.displayName||'',
+    async rankPut(d){if(cdb)return cdb.doc('ranks/'+cuid).set(phone.plain(d));if(rt&&store.user)return RT.set(RT.ref(rt,'ranks/'+store.user.uid),d)},
+    async rankTop(){if(cdb){const q=await cdb.collection('ranks').orderBy('lp','desc').limit(50).get();return q.docs.map(d=>({id:d.id,...d.data()}))}
+      if(rt&&store.user){const q=await RT.get(RT.query(RT.ref(rt,'ranks'),RT.orderByChild('lp'),RT.limitToLast(50))),o=[];q.forEach(c=>{o.push({id:c.key,...c.val()})});return o.reverse()}return null}});
   for(let k=0;k<10&&!phone.claude()?.use;k++)await new Promise(r=>setTimeout(r,100));
   if(phone.claude()?.use){
     try{const[db,user]=await Promise.all([timeout(phone.claude().use('db'),10000),timeout(phone.claude().use('user'),10000)]);
       const uid=db&&user&&await timeout(user.id(),8000);
-      if(uid){cdb=db;cuid=uid;view();return refreshSaved()}}catch(e){}
+      if(uid){cdb=db;cuid=uid;view();duel.online();return refreshSaved()}}catch(e){}
   }
   const cfg=window.FIREBASE_CONFIG;
   if(cfg&&cfg.apiKey){
@@ -1379,11 +1404,12 @@ async function init(){
       const[A,AU,FS]=await Promise.all([import(B+'firebase-app.js'),import(B+'firebase-auth.js'),import(B+'firebase-firestore.js')]);
       const app=A.initializeApp(cfg),auth=AU.getAuth(app);auth.languageCode='tr';
       fb={...FS,...AU,auth,db:FS.getFirestore(app)};
+      if(cfg.databaseURL)try{RT=await import(B+'firebase-database.js');rt=RT.getDatabase(app)}catch(e){console.error(e)}
       AU.getRedirectResult(auth).catch(showErr);
       AU.onAuthStateChanged(auth,onUser);return}
     catch(e){console.error(e)}
   }
-  noAuth=true;view();refreshSaved();
+  noAuth=true;view();duel.online();refreshSaved();
 }
 // While the phone frame is showing, the game runs inside it and this outer page stays idle.
 phone.outer?phone.show(init):init();

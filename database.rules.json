@@ -1,0 +1,21 @@
+{
+  "rules": {
+    "duelRooms": {
+      "$room": {
+        ".read": "auth != null",
+        "$peer": {
+          ".write": "auth != null && ((!data.exists() && newData.child('uid').val() === auth.uid) || (data.child('uid').val() === auth.uid && (!newData.exists() || newData.child('uid').val() === auth.uid)))",
+          ".validate": "newData.hasChildren(['uid', 'p']) && newData.child('p').isString() && newData.child('p').val().length < 4000"
+        }
+      }
+    },
+    "ranks": {
+      ".read": "auth != null",
+      ".indexOn": "lp",
+      "$uid": {
+        ".write": "auth != null && auth.uid === $uid",
+        ".validate": "newData.hasChildren(['lp', 'n']) && newData.child('lp').isNumber() && newData.child('lp').val() >= 0 && newData.child('lp').val() <= 5000 && (!data.exists() || newData.child('lp').val() - data.child('lp').val() <= 50) && newData.child('n').isString() && newData.child('n').val().length <= 14"
+      }
+    }
+  }
+}

@@ -18,6 +18,8 @@ Tarayıcıda oynanan yapboz oyunu. 30, 35, 40, 100, 300, 500, 1000 ve 2000 parç
 |---|---|
 | `index.html` | Oyunun kendisi |
 | `firebase-config.js` | Firebase proje ayarları (doldurulması gerekiyor) |
+| `duel.js`, `rank.js` | Kapışma, eşleşme ve rütbeler |
+| `net-firebase.js`, `database.rules.json` | Sitede canlı eşleşme ve güvenlik kuralları |
 | `firestore.rules` | Veritabanı güvenlik kuralı, herkes sadece kendi kaydını görür |
 
 ## Giriş sistemini kurma (bir kerelik, yaklaşık 10 dakika)
@@ -27,6 +29,8 @@ Tarayıcıda oynanan yapboz oyunu. 30, 35, 40, 100, 300, 500, 1000 ve 2000 parç
 4. Aynı yerde **Settings → Authorized domains** kısmına `eneskrc0.github.io` ekle.
 5. Sol menüden **Firestore Database → Veritabanı oluştur** de, bölge olarak `eur3 (europe-west)` seç, **üretim modu** ile başlat.
 6. Firestore'da **Rules** sekmesine `firestore.rules` dosyasının içeriğini yapıştırıp **Yayınla** de.
+7. **Rastgele rakip ve rütbeler için.** Sol menüden **Realtime Database → Veritabanı oluştur** de, konum olarak **Belçika (europe-west1)** seç, **kilitli mod** ile başlat. Üstte görünen `https://...firebasedatabase.app` adresini `firebase-config.js` içindeki `databaseURL` kısmına yapıştır.
+8. Realtime Database'in **Kurallar** sekmesine `database.rules.json` dosyasının içeriğini yapıştırıp **Yayınla** de.
 
 `firebase-config.js` boş kalırsa site yine çalışır, ama giriş olmadan misafir modunda açılır.
 

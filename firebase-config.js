@@ -4,6 +4,7 @@ window.FIREBASE_CONFIG = {
   apiKey: "",
   authDomain: "",
   projectId: "",
+  databaseURL: "",
   storageBucket: "",
   messagingSenderId: "",
   appId: ""
