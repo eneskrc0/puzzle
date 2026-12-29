@@ -74,3 +74,13 @@
 - Alt çubukta ampul düğmesi. 1000 ve 2000 parçada 5, diğerlerinde 3 hak (`hintMax`). Kalan hak kayıtta `hints` alanında, eski kayıtlar tam hakla başlar.
 - Düğme sadece seçme modunu açar. Dokunulan parça (`useHint`) kendi yerine uçar, birleşmiş grup birlikte gider. Hak ancak parça seçilince harcanır.
 - Hedef ekranın dışındaysa masa oraya kayar. `rasterizeView(also)` iki kamera konumunu birlikte çizer, arada boşluk kalmaz.
+
+## 29 Aralık 2026 · Kapışma
+- Menü ikiye ayrıldı (`#sides`). **Chill** eski oyunun tamamı, **Kapışma** yeni yarış.
+- `duel.js` oyun, `duel-sound.js` ses ve müzik, `duel.css` görünüm, `art/duel_*.webp` resimlerin dikey (3:4) kesimleri.
+- Resim 48, 108 ya da 192 kare. `cut()` kareleri 1-5'lik bloklara böler, aynı `seed` iki oyuncuya aynı blokları aynı sırayla verir. Bloklar kabaca bir kenardan öbürüne gelir, satırlar maç boyunca dolar.
+- Bırakma payı 0.85 kare. Beyaz çerçeve bloğun gerçekten gideceği yeri gösterir.
+- Kombo süresi `WINDOW`, bilgisayarın hızı `PACE` ve `BOTS`. Üç satır bir buz topu eder, 8 doğru blok bir mıknatıs.
+- Arkadaş modu Claude'un `room` özelliğini kullanır (`duel-<kod>` odası). Her oyuncu kendi durumunu presence ile paylaşır, kayıt tutulmaz. GitHub Pages sürümünde çalışmaz.
+- Skor `duel` kaydında durur (`store`), puzzle listesine karışmaz.
+- Kare yetişmezse çözünürlük kendiliğinden düşer (`quality`).

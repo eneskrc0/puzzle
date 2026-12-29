@@ -91,6 +91,29 @@ h2{font-size:clamp(24px,5vw,32px);margin-bottom:6px}
 </style>
 <main id="menu">
   <div class="wrap">
+    <div class="sides" id="sides" role="group" aria-label="Oyun türü">
+      <button data-side="duel"><b>Kapışma</b><span>Rakibinle yarış</span></button>
+      <button data-side="chill"><b>Chill</b><span>Kendi hızında</span></button>
+    </div>
+    <section id="duelSide">
+      <div class="dHead"><h2>Resmi ilk bitiren kazanır</h2><p>Aynı resim, aynı bloklar, iki oyuncu.</p><p id="duelRecord"></p></div>
+      <h3 id="dR">Rakibin</h3>
+      <div class="dRow four" id="duelRivals" role="group" aria-labelledby="dR">
+        <button data-l="0"><b>Çırak</b><span>Kolay</span></button><button data-l="1"><b>Usta</b><span>Orta</span></button><button data-l="2"><b>Şampiyon</b><span>Zor</span></button><button data-f="1"><b>Arkadaş</b><span>Kodla</span></button>
+      </div>
+      <div id="duelFriend" hidden>
+        <label>Adın<input id="duelNick" maxlength="14" autocomplete="nickname" placeholder="Oyuncu"></label>
+        <div id="duelJoinRow"><button id="duelHost">Oda kur</button><span>ya da</span><input id="duelCodeIn" inputmode="numeric" maxlength="4" placeholder="Kod" aria-label="Oda kodu"><button id="duelJoin">Katıl</button></div>
+        <div id="duelRoom" hidden><span>Oda kodu</span><strong id="duelCode"></strong><button id="duelLeave">Odadan çık</button></div>
+      </div>
+      <h3 id="dS">Parça sayısı</h3>
+      <div class="dRow three" id="duelSizes" role="group" aria-labelledby="dS"><button data-n="48"><b>48</b><span>Hızlı</span></button><button data-n="108"><b>108</b><span>Orta</span></button><button data-n="192"><b>192</b><span>Büyük</span></button></div>
+      <h3 id="dA">Resim</h3>
+      <div id="duelArts" role="group" aria-labelledby="dA"></div>
+      <p id="duelNote" role="status" hidden></p>
+      <button id="duelGo">Kapış!</button>
+    </section>
+    <div id="chillSide" hidden>
     <section id="authSec" hidden>
       <div class="auth">
         <div class="tabs" role="tablist"><button id="tabIn" aria-pressed="true">Giriş yap</button><button id="tabUp" aria-pressed="false">Kayıt ol</button></div>
@@ -126,6 +149,7 @@ h2{font-size:clamp(24px,5vw,32px);margin-bottom:6px}
       </div>
       <button class="acc go" id="startBtn">Oyuna başla  →</button>
     </section>
+    </div>
   </div>
 </main>
 
@@ -151,6 +175,7 @@ h2{font-size:clamp(24px,5vw,32px);margin-bottom:6px}
 .toast{position:absolute;left:50%;top:calc(env(safe-area-inset-top) + 74px);transform:translateX(-50%);background:#0b2a22;color:#fff;padding:10px 16px;border-radius:12px;font-size:14px;z-index:4;box-shadow:0 8px 24px rgba(0,0,0,.3)}
 </style>
 <link rel="stylesheet" href="cabin.css">
+<link rel="stylesheet" href="duel.css">
 <div id="game" hidden>
   <div id="camera"><div id="roomExt" aria-hidden="true"></div><div id="cabin"><div id="framed" hidden></div><canvas id="firelight" width="960" height="288" aria-hidden="true"></canvas></div><div id="wood"></div><div id="surface"></div><div id="planeLayer" style="position:absolute;inset:0;transform-origin:50% 100%"><canvas id="cv"></canvas></div></div>
   <div class="gbar gt">
@@ -183,9 +208,29 @@ h2{font-size:clamp(24px,5vw,32px);margin-bottom:6px}
 </div>
 
 
+<div id="duel" hidden>
+  <canvas id="duelBg" aria-hidden="true"></canvas>
+  <div class="dTop">
+    <div class="dSide" id="duelMe"><b id="duelMeName">Sen</b><strong id="duelMePct">%0</strong><span id="duelMeScore">0</span><div id="duelIce" aria-label="Buz topu doluyor"><i></i><i></i><i></i></div></div>
+    <div class="dMid"><time id="duelTime">0:00</time><div class="dBtns"><button id="duelSnd" aria-pressed="true" aria-label="Sesi kapat"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 9h4l6-5v16l-6-5H3Z" fill="currentColor"/><path class="w" d="M17 8.5q3 3.5 0 7"/><path class="m" d="M17 9.5l5 5m0-5-5 5"/></svg></button><button id="duelExit" aria-label="Maçtan çık"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19"/></svg></button></div></div>
+    <div class="dSide him" id="duelHim"><div><b id="duelHimName">Rakip</b><small id="duelHimKind">Bilgisayar</small><strong id="duelHimPct">%0</strong><span id="duelHimScore">0</span></div><div id="duelMiniBox"><canvas id="duelMini" aria-hidden="true"></canvas></div></div>
+  </div>
+  <div id="duelTug" aria-hidden="true"><i></i></div>
+  <canvas id="duelCv" aria-label="Oyun tahtası"></canvas>
+  <div id="duelCombo" hidden><b id="duelComboN">x2</b><span>kombo</span></div>
+  <button id="duelMag" aria-pressed="false" aria-label="Mıknatıs. Seçtiğin bloğu yerine götürür"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M5 4v8a7 7 0 0 0 14 0V4" stroke="#ff5b4d" stroke-width="5"/><path d="M5 3v4M19 3v4" stroke="#fff" stroke-width="5"/></svg><b id="duelMagN">1</b></button>
+  <div id="duelToast" role="status" hidden></div>
+  <p id="duelTip" hidden>Bloğu resimdeki yerine sürükle. Dolan satır ve sütun patlar.</p>
+  <div class="dOv" id="duelLoad" hidden><p>Resim kesiliyor…</p></div>
+  <div class="dOv" id="duelPause" hidden><div class="dCard"><h3>Mola</h3><p>Rakibin de bekliyor.</p><button class="big" id="duelResume">Devam et</button></div></div>
+  <div class="dOv" id="duelEnd" hidden><div class="dCard"><div id="duelStars" aria-hidden="true"><i></i><i></i><i></i></div><h3 id="duelEndHead">Kazandın!</h3><p id="duelEndTxt"></p><dl id="duelStats"></dl><p id="duelWait" role="status"></p><button class="big" id="duelAgain">Bir daha</button><button id="duelBack">Menüye dön</button></div></div>
+</div>
+
 <script src="firebase-config.js"></script>
 <script src="hearth.js"></script>
 <script src="ritual.js"></script>
+<script src="duel-sound.js"></script>
+<script src="duel.js"></script>
 <script>
 {
 const $=s=>document.querySelector(s);
@@ -335,6 +380,11 @@ renderPick();
 function renderMode(){for(const b of document.querySelectorAll('#modes button'))b.setAttribute('aria-pressed',+b.dataset.m===pickReal)}
 $('#modes').addEventListener('click',e=>{const b=e.target.closest('[data-m]');if(!b)return;pickReal=+b.dataset.m;try{localStorage.setItem('puz-mode',pickReal)}catch(e){}renderMode()});renderMode();
 
+/* ---------- Kapışma ve Chill ---------- */
+function setSide(k){$('#duelSide').hidden=k!=='duel';$('#chillSide').hidden=k!=='chill';for(const b of document.querySelectorAll('#sides button'))b.setAttribute('aria-pressed',b.dataset.side===k);document.body.dataset.side=k}
+{let side='duel';try{side=localStorage.getItem('puz-side')||side}catch(e){}setSide(side==='chill'?'chill':'duel')}
+$('#sides').addEventListener('click',e=>{const b=e.target.closest('[data-side]');if(!b)return;setSide(b.dataset.side);try{localStorage.setItem('puz-side',b.dataset.side)}catch(e){}});
+
 /* ---------- Kayıt ---------- */
 let fb=null,guest=false,noAuth=false;
 const userCol=()=>fb.collection(fb.db,'users',store.user.uid,'puzzles');
@@ -358,6 +408,7 @@ const timeout=(p,ms)=>Promise.race([p,new Promise(r=>setTimeout(()=>r(null),ms))
 const fmtT=s=>{s=s|0;const h=s/3600|0,m=(s%3600)/60|0,ss=s%60;return h?`${h} sa ${m} dk`:m?`${m} dk ${ss} sn`:`${ss} sn`};
 
 async function refreshSaved(){
+  duel.load(id=>store.get(id));
   const box=$('#saved');let list=[];
   try{list=await timeout(store.list(),12000)||[]}catch(e){box.innerHTML='<div class="empty">Kayıtlar okunamadı. Sayfayı yenileyip tekrar dene.</div>';return}
   list=list.filter(d=>d&&d.id&&d.N).sort((a,b)=>(b.updated||0)-(a.updated||0));
@@ -911,7 +962,8 @@ function snap(g){const{px,py,gid,groups,cell,C,R}=G,t=snapReach();let again=true
   toTop(g)}
 // Safari has no vibration API, but its switch control gives a light tap when toggled.
 const tick=document.createElement('label');tick.style.display='none';tick.ariaHidden='true';tick.innerHTML='<input type="checkbox" switch tabindex="-1">';document.body.append(tick);
-function pulse(){hearth.sound('snap');try{navigator.vibrate?navigator.vibrate(12):tick.click()}catch(e){}}
+function buzz(){try{navigator.vibrate?navigator.vibrate(12):tick.click()}catch(e){}}
+function pulse(){hearth.sound('snap');buzz()}
 
 let drag=null;
 // iPhone starts text selection, the magnifier and the Copy menu on a long press. None of them belong in a game.
@@ -1312,6 +1364,7 @@ async function onUser(u){store.user=u||null;if(u)guest=false;view();if(u)await m
 
 /* ---------- Başlangıç ---------- */
 async function init(){
+  duel.setup({thumbs,paint:(x,k,W,H)=>paint(x,k,W,H),pulse:buzz,save:d=>store.put(d)});
   for(let k=0;k<10&&!window.claude?.use;k++)await new Promise(r=>setTimeout(r,100));
   if(window.claude?.use){
     try{const[db,user]=await Promise.all([timeout(window.claude.use('db'),10000),timeout(window.claude.use('user'),10000)]);

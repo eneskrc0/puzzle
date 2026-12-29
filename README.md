@@ -2,6 +2,8 @@
 
 Tarayıcıda oynanan yapboz oyunu. 30, 35, 40, 100, 300, 500, 1000 ve 2000 parçalık puzzle seçenekleri var.
 
+**Kapışma** 48, 108 ya da 192 parçalık resmi rakibinden önce bitirme yarışı. **Chill** şömine başında klasik yapboz.
+
 ## Özellikler
 - Ege’de Akşam, Paris’te Bir Sahaf ve Mercan Bahçesi dahil dokuz görsel
 - E-posta ve şifreyle kayıt olma, giriş yapma, şifremi unuttum
