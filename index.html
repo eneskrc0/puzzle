@@ -263,6 +263,7 @@ h2{font-size:clamp(24px,5vw,32px);margin-bottom:6px}
 <script src="duel-sound.js"></script>
 <script src="rank.js"></script>
 <script src="net-firebase.js"></script>
+<script src="friend.js"></script>
 <script src="duel.js"></script>
 <script>
 {
@@ -1431,6 +1432,7 @@ async function enter(){naming=false;if(store.user)try{localStorage.setItem('puz-
 async function init(){
   duel.setup({thumbs,paint:(x,k,W,H)=>paint(x,k,W,H),pulse:buzz,save:d=>store.put(d),
     // Live rooms: Claude's own inside the Claude app, Firebase on the public site.
+    friend:friendSeat,
     room:async()=>phone.claude()?.use?phone.claude().use('room'):rt&&store.user?firebaseRooms(RT,rt,store.user.uid):null,
     why:()=>phone.claude()?.use?'Canlı eşleşme için Claude hesabınla giriş yapmış olman gerekiyor.':rt?'Rastgele rakip bulmak için önce giriş yap.':'Bu sitede canlı eşleşme henüz açılmadı.',
     uid:()=>cuid||store.user?.uid||null,name:()=>cdb?'':accountName(),
@@ -1465,4 +1467,3 @@ phone.outer?phone.show(init):init();
 </script>
 </body>
 </html>
-
