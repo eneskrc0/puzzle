@@ -194,6 +194,7 @@ const state=()=>M&&M.mode==='friend'?{r:M.round,b:HEX(M.done),s:M.score,c:M.comb
 function sync(){if(net&&M?.mode==='friend')net.presence(phone.plain({st:state()})).catch(()=>{})}
 async function getRoom(){try{room=room||await Promise.race([Promise.resolve(host.room?.()??null),new Promise(r=>setTimeout(()=>r(null),12000))])}catch{room=null}return room}
 async function connect(code,isHost,ranked=null){
+  if(host.gate?.()){note('Arkadaşınla oynamak için önce giriş yap.');return}
   if(!ranked)note('Bağlanılıyor…');await getRoom();
   if(!room){note(host.why?.()||'Bağlanılamadı.');return}
   try{await leave();net=await room.join('duel-'+code)}catch{net=null;note('Odaya bağlanılamadı. Biraz sonra tekrar dene.');return}
@@ -278,7 +279,9 @@ $('#duelFind').onclick=search;$('#fStop').onclick=stopSearch;$('#fBot').onclick=
 
 /* ---------- Points ---------- */
 // The loss is written down when a ranked match starts and taken back when it ends, so closing the app does not save anyone.
-const saveStats=()=>{const d={id:'duel',kind:'duel',...stats,updated:Date.now()};try{localStorage.setItem('puz:duel',JSON.stringify(d))}catch{}Promise.resolve(host.save?.(d)).catch(()=>{})};
+// The copy on this device is kept per account, so two people on one phone never share a rank.
+const copyKey=()=>'puz:duel'+(host.uid?.()?'@'+host.uid():'');
+const saveStats=()=>{const d={id:'duel',kind:'duel',...stats,updated:Date.now()};try{localStorage.setItem(copyKey(),JSON.stringify(d))}catch{}Promise.resolve(host.save?.(d)).catch(()=>{})};
 const publish=()=>{if(stats.rw+stats.rl)Promise.resolve(host.rankPut?.({lp:stats.lp,w:stats.rw,l:stats.rl,n:clean(nick||host.name?.())})).catch(()=>{})};
 function settle(won){const r=M?.ranked;if(!r||r.done)return;r.done=true;r.from=stats.lp;const d=ranks.change(stats.lp,r.him??stats.lp,won,{bot:!!r.bot,run:stats.rrun});r.d=d;stats.lp+=d;stats.pend=0;
   if(won){stats.rw++;stats.rrun++}else{stats.rl++;stats.rrun=0}stats.peak=Math.max(stats.peak,stats.lp);saveStats();publish()}
@@ -445,6 +448,7 @@ function lobby(){
   for(const b of document.querySelectorAll('#duelRivals button'))b.setAttribute('aria-pressed',+b.dataset.l===pick.level);
   for(const b of document.querySelectorAll('#duelModes button'))b.setAttribute('aria-pressed',b.dataset.mode===pick.mode);
   const fr=pick.mode==='friend',rk=pick.mode==='rank',room_=net&&!net.ranked?net:null;$('#duelRankBox').hidden=!rk;$('#duelBotBox').hidden=pick.mode!=='bot';$('#duelSetup').hidden=rk;$('#duelRecord').hidden=rk;
+  const lock=!!host.gate?.();$('#duelGate').hidden=!lock;$('#duelFind').hidden=lock;$('.rNick').hidden=lock||!!host.fixed?.();
   for(const b of document.querySelectorAll('#duelSizes button'))b.setAttribute('aria-pressed',+b.dataset.n===pick.size);
   for(const b of document.querySelectorAll('#duelArts button'))b.setAttribute('aria-pressed',+b.dataset.a===pick.art);
   $('#duelFriend').hidden=!fr;const guest=room_&&!room_.isHost,go=$('#duelGo');
@@ -461,9 +465,9 @@ $('#duelLeave').onclick=()=>{leave();note('');lobby()};
 return{
   setup(h){host=h;$('#duelArts').innerHTML='<button data-a="-1"><span class="rnd" aria-hidden="true">?</span><b>Rastgele</b></button>'+ART.map((a,i)=>`<button data-a="${i}"><img alt="" src="${typeof a[1]==='string'?`art/${a[1]}_t.webp`:h.thumbs[a[1]]}"><b>${a[0]}</b></button>`).join('');paintSound();board();profile();lobby()},
   // Called whenever the sign-in changes: rooms and the ranking belong to the account.
-  online(){room=null;crowd=null;if(!nick&&host.name?.()){nick=clean(host.name());nickIn.value=nick}setTimeout(()=>{topList();if(document.body.dataset.side==='duel'&&pick.mode==='rank')lounge()},300)},
-  async load(get){let d=null,l=null;try{d=await get('duel')}catch{}try{l=JSON.parse(localStorage.getItem('puz:duel'))}catch{}
-    if(l&&(!d||(+l.updated||0)>(+d.updated||0)))d=l;if(!d||M)return;const n=k=>Math.max(0,+d[k]||0);
+  online(){room=null;crowd=null;$('#duelLive').textContent='';if(host.name?.()&&(!nick||host.fixed?.())){nick=clean(host.name());nickIn.value=nick}lobby();setTimeout(()=>{topList();if(document.body.dataset.side==='duel'&&pick.mode==='rank')lounge()},300)},
+  async load(get){let d=null,l=null;try{d=await get('duel')}catch{}try{l=JSON.parse(localStorage.getItem(copyKey()))}catch{}
+    if(l&&(!d||(+l.updated||0)>(+d.updated||0)))d=l;if(M)return;d=d||{};const n=k=>Math.max(0,+d[k]||0);
     stats={w:n('w'),l:n('l'),run:n('run'),top:n('top'),best:d.best||{},lp:points(d.lp),rw:n('rw'),rl:n('rl'),rrun:n('rrun'),peak:n('peak'),pend:Math.min(0,+d.pend||0)};
     if(stats.pend&&!F){stats.lp=Math.max(0,stats.lp+stats.pend);stats.pend=0;stats.rl++;stats.rrun=0;saveStats();publish();note('Yarım bıraktığın dereceli maç yenilgi sayıldı.')}board();profile()},
   get M(){return M},get L(){return L},get net(){return net},get stats(){return stats},get F(){return F},place,start,target,home,iceMe,cut

@@ -14,7 +14,21 @@
       ".indexOn": "lp",
       "$uid": {
         ".write": "auth != null && auth.uid === $uid",
-        ".validate": "newData.hasChildren(['lp', 'n']) && newData.child('lp').isNumber() && newData.child('lp').val() >= 0 && newData.child('lp').val() <= 5000 && (!data.exists() || newData.child('lp').val() - data.child('lp').val() <= 50) && newData.child('n').isString() && newData.child('n').val().length <= 14"
+        ".validate": "newData.hasChildren(['lp', 'n']) && newData.child('lp').isNumber() && newData.child('lp').val() >= 0 && newData.child('lp').val() <= 5000 && (!data.exists() || newData.child('lp').val() - data.child('lp').val() <= 50) && newData.child('n').val() === root.child('players').child(auth.uid).child('n').val()"
+      }
+    },
+    "names": {
+      "$key": {
+        ".read": true,
+        ".write": "auth != null && ((!data.exists() && newData.val() === auth.uid && !root.child('players').child(auth.uid).exists()) || (data.val() === auth.uid && newData.val() === auth.uid))",
+        ".validate": "newData.isString() && $key.length >= 3 && $key.length <= 20"
+      }
+    },
+    "players": {
+      "$uid": {
+        ".read": "auth != null",
+        ".write": "auth != null && auth.uid === $uid && !data.exists() && newData.exists()",
+        ".validate": "newData.hasChildren(['n', 'k']) && newData.child('n').isString() && newData.child('n').val().length >= 3 && newData.child('n').val().length <= 14 && root.child('names').child(newData.child('k').val()).val() === auth.uid"
       }
     }
   }

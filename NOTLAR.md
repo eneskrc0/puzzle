@@ -94,3 +94,10 @@
 - Maç başlarken olası kayıp `pend` olarak yazılır, uygulamayı kapatan yenilmiş sayılır.
 - Puanı oyuncunun kendi cihazı hesaplar. Hile koruması sadece veritabanı kuralındaki sınırdır (bir yazışta en çok +50).
 - Canlı bağlantı Claude içinde `room`, sitede `net-firebase.js` (Realtime Database). İkisinin çağrıları aynı.
+
+## 29 Aralık 2026 · Hesaplar
+- Sitede (Firebase ayarlıyken) oyun giriş / kayıt ekranıyla açılır. Misafir Chill ve bilgisayarla oynayabilir, rastgele rakip, arkadaş ve sıralama hesap ister (`host.gate`).
+- Kullanıcı adı tektir. `names/<anahtar>` adı ayırır, `players/<uid>` hesabın adını tutar. Büyük küçük harf ve i / ı aynı sayılır (`nameKey`). Google ile gelen kişi adını kendi seçer, gerçek adı kimseye gösterilmez.
+- Cihazdaki rütbe kopyası hesap başına ayrı (`puz:duel@<uid>`).
+- `database.rules.json` 18 durumla denendi (targaryen). Bir hesap tek ad alır, puan bir yazışta en çok 50 artar, sıralamadaki ad hesabın adı olmak zorunda.
+- Claude içinde kayıt ekranı yoktur, oyuncu zaten Claude hesabıyla girmiştir.
